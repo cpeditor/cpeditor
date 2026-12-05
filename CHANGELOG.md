@@ -2,6 +2,7 @@
 
 ### Fixed
 
+-   Fix numeric spinboxes on Windows rendering digits as CJK punctuation when system native digits start with `U+3007`. (#1528)
 -   Fix Ctrl+Insert and Shift+Insert toggling overwrite mode instead of copying and pasting. (#1560)
 -   Fix insufficient spacing between checkboxes and their labels in the native macOS theme. (#871 and #1552)
 -   Fix font selection on macOS by using Qt's font dialog instead of the native font panel. (#1553)
