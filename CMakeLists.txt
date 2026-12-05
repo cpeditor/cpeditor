@@ -156,9 +156,7 @@ if(WIN32)
   list(APPEND RESOURCES ${CMAKE_BINARY_DIR}/generated/version.rc)
 endif()
 
-add_executable(cpeditor
-    ${GUI_TYPE}
-
+add_library(cpeditor_core STATIC
     src/Core/Checker.cpp
     src/Core/Checker.hpp
     src/Core/Compiler.cpp
@@ -169,8 +167,6 @@ add_executable(cpeditor
     src/Core/MessageLogger.hpp
     src/Core/Runner.cpp
     src/Core/Runner.hpp
-    src/Core/SessionManager.cpp
-    src/Core/SessionManager.hpp
     src/Core/StyleManager.cpp
     src/Core/StyleManager.hpp
     src/Core/TestCasesCopyPaster.cpp
@@ -182,10 +178,6 @@ add_executable(cpeditor
     src/Editor/CodeEditor.hpp
     src/Editor/CodeEditorSideBar.cpp
     src/Editor/CodeEditorSideBar.hpp
-    src/Editor/FakeVimProxy.cpp
-    src/Editor/FakeVimProxy.hpp 
-    src/Editor/FakeVimCommands.cpp
-    src/Editor/FakeVimCommands.hpp
     src/Editor/HighLighter.cpp
     src/Editor/HighLighter.hpp
     src/Editor/KSHRepository.cpp
@@ -260,8 +252,6 @@ add_executable(cpeditor
     src/Widgets/RichTextCheckBox.hpp
     src/Widgets/Stopwatch.cpp
     src/Widgets/Stopwatch.hpp
-    src/Widgets/StressTesting.cpp
-    src/Widgets/StressTesting.hpp
     src/Widgets/SupportUsDialog.cpp
     src/Widgets/SupportUsDialog.hpp
     src/Widgets/TestCase.cpp
@@ -275,46 +265,54 @@ add_executable(cpeditor
     src/Widgets/UpdateProgressDialog.cpp
     src/Widgets/UpdateProgressDialog.hpp
 
+    ${CMAKE_BINARY_DIR}/generated/version.hpp
+    ${CMAKE_BINARY_DIR}/generated/SettingsHelper.hpp
+    src/Settings/SettingsInfo.hpp
+    ${CMAKE_BINARY_DIR}/generated/SettingsInfo.cpp)
+
+include_directories("generated/")
+include_directories("src/")
+
+target_link_libraries(cpeditor_core PUBLIC LSPClient)
+target_link_libraries(cpeditor_core PUBLIC Qt6::Network)
+target_link_libraries(cpeditor_core PUBLIC Qt6::Widgets)
+target_link_libraries(cpeditor_core PUBLIC Qt6::Core5Compat)
+target_link_libraries(cpeditor_core PUBLIC QtFindReplaceDialog)
+target_link_libraries(cpeditor_core PUBLIC SingleApplication)
+target_link_libraries(cpeditor_core PUBLIC fakevim)
+target_link_libraries(cpeditor_core PUBLIC QHttp)
+target_link_libraries(cpeditor_core PUBLIC diff_match_patch)
+target_link_libraries(cpeditor_core PUBLIC KF6::SyntaxHighlighting)
+
+if(MSVC)
+  target_compile_options(cpeditor_core PUBLIC "/utf-8")
+endif(MSVC)
+
+add_executable(cpeditor
+    ${GUI_TYPE}
+    src/Core/SessionManager.cpp
+    src/Core/SessionManager.hpp
+    src/Editor/FakeVimProxy.cpp
+    src/Editor/FakeVimProxy.hpp
+    src/Editor/FakeVimCommands.cpp
+    src/Editor/FakeVimCommands.hpp
+    src/Widgets/StressTesting.cpp
+    src/Widgets/StressTesting.hpp
     src/application.cpp
     src/application.hpp
     src/appwindow.cpp
     src/appwindow.hpp
     src/mainwindow.cpp
     src/mainwindow.hpp
-
     src/SignalHandler.cpp
     src/SignalHandler.hpp
-
     src/main.cpp
-
     ui/appwindow.ui
     ui/mainwindow.ui
-
-    ${CMAKE_BINARY_DIR}/generated/version.hpp
-    ${CMAKE_BINARY_DIR}/generated/SettingsHelper.hpp
-    src/Settings/SettingsInfo.hpp
-    ${CMAKE_BINARY_DIR}/generated/SettingsInfo.cpp
-
     ${RESOURCES}
     assets/appicon.rc)
 
-include_directories("generated/")
-include_directories("src/")
-
-target_link_libraries(cpeditor PRIVATE LSPClient)
-target_link_libraries(cpeditor PRIVATE Qt6::Network)
-target_link_libraries(cpeditor PRIVATE Qt6::Widgets)
-target_link_libraries(cpeditor PRIVATE Qt6::Core5Compat)
-target_link_libraries(cpeditor PRIVATE QtFindReplaceDialog)
-target_link_libraries(cpeditor PRIVATE SingleApplication)
-target_link_libraries(cpeditor PRIVATE fakevim)
-target_link_libraries(cpeditor PRIVATE QHttp)
-target_link_libraries(cpeditor PRIVATE diff_match_patch)
-target_link_libraries(cpeditor PRIVATE KF6::SyntaxHighlighting)
-
-if(MSVC)
-  target_compile_options(cpeditor PUBLIC "/utf-8")
-endif(MSVC)
+target_link_libraries(cpeditor PRIVATE cpeditor_core)
 
 if(APPLE)
   set_target_properties(cpeditor
@@ -333,4 +331,14 @@ if(UNIX AND NOT APPLE)
   install(FILES dist/linux/cpeditor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
   install(FILES resources/icon.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps RENAME cpeditor.png)
   install(FILES dist/linux/cpeditor.appdata.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+  find_package(Qt6 COMPONENTS Test REQUIRED)
+  add_executable(cpeditor_tests
+      tests/test_preferences_spinbox.cpp
+      resources/resources.qrc)
+  target_link_libraries(cpeditor_tests PRIVATE cpeditor_core Qt6::Test)
+  add_test(NAME preferences_spinbox COMMAND cpeditor_tests)
 endif()

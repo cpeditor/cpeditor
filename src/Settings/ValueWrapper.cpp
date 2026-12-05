@@ -29,6 +29,7 @@
 #include <QTextCodec>
 
 // int
+#include <QLocale>
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
@@ -160,6 +161,8 @@ void CodecBoxWrapper::init(QWidget *parent, const QVariant & /*param*/)
 void SpinBoxWrapper::init(QWidget *parent, const QVariant &param)
 {
     auto *item = new QSpinBox(parent);
+    // Keep numeric settings in ASCII digits regardless of system locale overrides (#1528).
+    item->setLocale(QLocale::c());
     if (!param.isNull())
     {
         QVariantList il = param.toList();
