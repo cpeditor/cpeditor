@@ -18,6 +18,7 @@
 #ifndef TRANSLATOR_HPP
 #define TRANSLATOR_HPP
 
+#include <QLocale>
 #include <QObject>
 
 class QTranslator;
@@ -30,6 +31,11 @@ class Translator : public QObject
 
   public:
     static void setLocale();
+
+    // Fall back to a CLDR or C locale when the system locale uses U+3007 as zeroDigit.
+    static void sanitizeDefaultLocale(const QLocale &systemLocale);
+
+    static QLocale fallbackLocaleForBrokenZeroDigit(const QLocale &locale);
 
     static QString langSuffix();
 

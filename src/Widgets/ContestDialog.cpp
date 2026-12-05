@@ -28,6 +28,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QLocale>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSpinBox>
@@ -75,6 +76,8 @@ ContestDialog::ContestDialog(QWidget *parent) : QDialog(parent)
     formLayout->addRow(tr("Language"), languageComboBox);
 
     problemCountSpinBox = new QSpinBox();
+    // Always display and parse ASCII digits regardless of system locale.
+    problemCountSpinBox->setLocale(QLocale::c());
     problemCountSpinBox->setMinimum(1);
     problemCountSpinBox->setMaximum(26);
     formLayout->addRow(tr("Number of Problems"), problemCountSpinBox);

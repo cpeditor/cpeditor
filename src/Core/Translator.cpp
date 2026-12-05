@@ -37,8 +37,25 @@ const static QMap<QString, QString> code = {{"ar_EG", ""},   {"el_GR", ""},   {"
 
 QTranslator *Translator::translator = nullptr;
 
+QLocale Translator::fallbackLocaleForBrokenZeroDigit(const QLocale &locale)
+{
+    const QLocale cldrLocale(locale.language(), locale.script(), locale.territory());
+    return cldrLocale.zeroDigit() == QStringLiteral("0") ? cldrLocale : QLocale::c();
+}
+
+void Translator::sanitizeDefaultLocale(const QLocale &systemLocale)
+{
+    // On Windows, QSystemLocale reads LOCALE_SNATIVEDIGITS[0] even when digit substitution
+    // is turned off. When that starts with U+3007, Qt formats integers with non-ASCII glyphs
+    // instead of 0-9 (QTBUG-85409).
+    if (systemLocale.zeroDigit() == QStringLiteral("\u3007"))
+        QLocale::setDefault(fallbackLocaleForBrokenZeroDigit(systemLocale));
+}
+
 void Translator::setLocale()
 {
+    sanitizeDefaultLocale(QLocale::system());
+
     const auto language = SettingsHelper::getLocale();
     LOG_INFO(INFO_OF(language));
     if (translator)
