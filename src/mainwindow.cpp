@@ -43,6 +43,7 @@
 #include <QFileSystemWatcher>
 #include <QInputDialog>
 #include <QJsonValue>
+#include <QLocale>
 #include <QMessageBox>
 #include <QMimeData>
 #include <QRegularExpression>
@@ -1219,11 +1220,17 @@ void MainWindow::updateCompileCommand()
 
 void MainWindow::updateTimeLimit()
 {
-    bool ok = false;
-    const int limit = QInputDialog::getInt(this, tr("Set Time Limit"), tr("Custom time limit for this tab: (ms)"),
-                                           timeLimit(), 1, 3600000, 1000, &ok);
-    if (ok)
-        customTimeLimit = limit;
+    QInputDialog dialog(this);
+    // Avoid Windows native-digit overrides turning numeric input into non-ASCII glyphs.
+    dialog.setLocale(QLocale::c());
+    dialog.setInputMode(QInputDialog::IntInput);
+    dialog.setWindowTitle(tr("Set Time Limit"));
+    dialog.setLabelText(tr("Custom time limit for this tab: (ms)"));
+    dialog.setIntRange(1, 3600000);
+    dialog.setIntStep(1000);
+    dialog.setIntValue(timeLimit());
+    if (dialog.exec() == QDialog::Accepted)
+        customTimeLimit = dialog.intValue();
 }
 
 bool MainWindow::isTextChanged() const
