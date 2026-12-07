@@ -682,6 +682,16 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "HualiNox",
+      "name": "HualiNox",
+      "avatar_url": "https://avatars.githubusercontent.com/u/86974632?v=4",
+      "profile": "https://github.com/HualiNox",
+      "contributions": [
+        "code",
+        "bug"
+      ]
     }
   ],
   "contributorsPerLine": 6,
