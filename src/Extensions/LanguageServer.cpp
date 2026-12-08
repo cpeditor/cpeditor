@@ -19,186 +19,244 @@
 #include "Core/MessageLogger.hpp"
 #include "Settings/SettingsManager.hpp"
 #include "Util/ProcessUtil.hpp"
-#include "Util/Util.hpp"
 #include "third_party/lsp-cpp/include/LSPClient.hpp"
-#include <QDir>
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QTextBlock>
+#include <QUrl>
 
 namespace Extensions
 {
+namespace
+{
+constexpr int completionDelay = 140;
+constexpr int fullSync = 1;
+constexpr int incrementalSync = 2;
 
-LanguageServer::LanguageServer(QString const &lang)
+bool isIdentifierCharacter(QChar ch)
+{
+    return ch.isLetterOrNumber() || ch.isMark() || ch == '_';
+}
+
+int documentPosition(const QTextDocument &document, const QJsonValue &position)
+{
+    const auto object = position.toObject();
+    const auto block = document.findBlockByNumber(object.value("line").toInt(-1));
+    const int offset = object.value("character").toInt(-1);
+    if (!block.isValid() || offset < 0)
+        return -1;
+    return block.position() + qMin(offset, block.length() - 1);
+}
+
+std::optional<Editor::CompletionEdit> completionEdit(const QTextDocument &document, const QJsonObject &edit)
+{
+    const auto text = edit.value("newText");
+    const auto range = edit.value("range").toObject();
+    const int start = documentPosition(document, range.value("start"));
+    const int end = documentPosition(document, range.value("end"));
+    if (!text.isString() || start < 0 || end < start)
+        return std::nullopt;
+    return Editor::CompletionEdit{start, end, text.toString()};
+}
+
+QList<Editor::CompletionCandidate> completionCandidates(const QJsonValue &result, const QTextCursor &cursor)
+{
+    const auto items = result.isArray() ? result.toArray() : result.toObject().value("items").toArray();
+    const auto block = cursor.block();
+    const auto line = block.text();
+    const int offset = cursor.positionInBlock();
+    int start = offset;
+    int end = offset;
+    while (start > 0 && isIdentifierCharacter(line.at(start - 1)))
+        --start;
+    while (end < line.size() && isIdentifierCharacter(line.at(end)))
+        ++end;
+
+    QList<Editor::CompletionCandidate> candidates;
+    for (const auto &value : items)
+    {
+        const auto item = value.toObject();
+        const auto label = item.value("label").toString();
+        if (label.isEmpty() || item.value("insertTextFormat").toInt(1) != 1)
+            continue;
+
+        Editor::CompletionEdit primary{block.position() + start, block.position() + end,
+                                       item.value("insertText").toString(label)};
+        if (item.contains("textEdit"))
+        {
+            auto edit = item.value("textEdit").toObject();
+            if (edit.contains("replace"))
+                edit.insert("range", edit.value("replace"));
+            const auto parsed = completionEdit(*cursor.document(), edit);
+            if (!parsed || parsed->start > cursor.position() || parsed->end < cursor.position() ||
+                parsed->start < block.position() || parsed->end >= block.position() + block.length())
+                continue;
+            primary = *parsed;
+        }
+
+        const int kind = item.value("kind").toInt();
+        Editor::CompletionCandidate candidate{label.trimmed(), primary, {}, kind == 2 || kind == 3 || kind == 4};
+        const auto additionalEdits = item.value("additionalTextEdits").toArray();
+        for (const auto &additional : additionalEdits)
+        {
+            const auto parsed = completionEdit(*cursor.document(), additional.toObject());
+            if (parsed)
+                candidate.additionalEdits.append(*parsed);
+        }
+        if (candidate.additionalEdits.size() == additionalEdits.size())
+            candidates.append(candidate);
+    }
+    return candidates;
+}
+} // namespace
+
+LanguageServer::LanguageServer(QString const &lang) : language(lang)
 {
     LOG_INFO(INFO_OF(lang));
-    this->language = lang;
-    if (shouldCreateClient())
-    {
-        createClient();
-        performConnection();
-    }
+    completionTimer.setSingleShot(true);
+    completionTimer.setInterval(completionDelay);
+    connect(&completionTimer, &QTimer::timeout, this, &LanguageServer::requestCompletion);
 }
 
 LanguageServer::~LanguageServer()
 {
-    if (lsp != nullptr)
-    {
-        LOG_INFO("Killing LSP");
-        lsp->shutdown();
-        lsp->exit();
-        delete lsp;
-    }
+    closeDocument();
+    stopClient();
 }
 
 void LanguageServer::openDocument(QString const &path, Editor::CodeEditor *editor, MessageLogger *log)
 {
-    if (isDocumentOpen())
-    {
-        LOG_WARN("openDocument called without closing the previous document. Closing it now");
-        closeDocument();
-    }
-
+    closeDocument();
     m_editor = editor;
     openFile = path;
     logger = log;
+    documentUri = QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath()).toString(QUrl::FullyEncoded);
 
-    if (lsp == nullptr)
-        return;
-
-    if (!isInitialized)
+    if (autocompleteEnabled())
     {
-        initializeLSP(path);
-        isInitialized = true;
+        completionConnection =
+            connect(editor, &Editor::CodeEditor::completionRequested, this, &LanguageServer::queueCompletion);
+        cancellationConnection =
+            connect(editor, &Editor::CodeEditor::completionCanceled, this, &LanguageServer::cancelCompletion);
     }
 
-    std::string uri = "file://" + path.toStdString();
-    std::string code = m_editor->toPlainText().toStdString();
-    std::string lang;
-
-    if (language == "Java")
-        lang = "java";
-    else if (language == "Python")
-        lang = "python";
-    else
+    if (lintingEnabled() || autocompleteEnabled())
     {
-        LOG_WARN_IF(language != "C++", "Unknown language " << language);
-        lang = "cpp";
+        if (lsp == nullptr)
+            createClient();
+        if (initialized)
+            openServerDocument();
+        else if (initializeRequestId.isEmpty())
+            initializeLSP();
     }
-
-    lsp->didOpen(uri, code, lang);
 }
 
 void LanguageServer::closeDocument()
 {
-    LOG_WARN_IF(!isDocumentOpen(), "Cannot close the document, No document was open");
-    if (!isDocumentOpen())
-        return;
-
-    std::string uri = "file://" + openFile.toStdString();
-    lsp->didClose(uri);
-
-    openFile = "";
+    disconnect(completionConnection);
+    disconnect(cancellationConnection);
+    cancelCompletion();
+    if (serverDocumentOpen)
+        lsp->didClose(documentUri.toStdString());
+    serverDocumentOpen = false;
+    openFile.clear();
+    documentUri.clear();
+    synchronizedText.clear();
     logger = nullptr;
     m_editor = nullptr;
 }
 
 void LanguageServer::requestLinting()
 {
-    if (m_editor == nullptr || !isDocumentOpen())
-        return;
-
-    std::vector<TextDocumentContentChangeEvent> changes;
-    TextDocumentContentChangeEvent e;
-    e.text = m_editor->toPlainText().toStdString();
-    changes.push_back(e);
-
-    std::string uri = "file://" + openFile.toStdString();
-    lsp->didChange(uri, changes, true);
+    if (lintingEnabled())
+        synchronizeDocument();
 }
 
 bool LanguageServer::isDocumentOpen() const
 {
-    return !openFile.isEmpty() && lsp != nullptr;
+    return !openFile.isEmpty();
 }
 
 void LanguageServer::updateSettings()
 {
-    if (lsp != nullptr)
+    const auto path = openFile;
+    const auto editor = m_editor;
+    const auto log = logger;
+    closeDocument();
+    stopClient();
+    if (editor != nullptr)
     {
-        LOG_INFO("Killing LSP");
-        lsp->shutdown();
-        lsp->exit();
-        delete lsp;
-        lsp = nullptr;
-    }
-
-    if (m_editor != nullptr)
-        m_editor->clearSquiggle();
-
-    if (shouldCreateClient())
-    {
-        createClient();
-
-        performConnection();
-        initializeLSP(openFile);
-
-        LOG_INFO("Recreated Language server Process");
-        if (m_editor != nullptr)
-        {
-            auto *tmpEditor = m_editor;
-            auto tmpPath = openFile;
-            auto *tmpLog = logger;
-            if (isDocumentOpen())
-                closeDocument();
-            openDocument(tmpPath, tmpEditor, tmpLog);
-            LOG_INFO("Reopened document after restart");
-        }
+        editor->clearSquiggle();
+        openDocument(path, editor, log);
     }
 }
 
 void LanguageServer::updatePath(QString const &newPath)
 {
-    if (lsp == nullptr || (openFile == newPath))
-        return;
-    auto *tmpLogger = logger;
-    auto *tmpEditor = m_editor;
-    closeDocument();
-    openDocument(newPath, tmpEditor, tmpLogger);
+    if (m_editor != nullptr && openFile != newPath)
+        openDocument(newPath, m_editor, logger);
 }
 
-// Private methods
-bool LanguageServer::shouldCreateClient()
+bool LanguageServer::lintingEnabled() const
 {
-    return SettingsManager::get("LSP/Use Linting " + language).toBool() ||
-           SettingsManager::get("LSP/Use Autocomplete " + language).toBool();
+    return SettingsManager::get("LSP/Use Linting " + language).toBool();
+}
+
+bool LanguageServer::autocompleteEnabled() const
+{
+    return SettingsManager::get("LSP/Use Autocomplete " + language).toBool();
 }
 
 void LanguageServer::createClient()
 {
-    delete lsp;
     auto program = SettingsManager::get("LSP/Path " + language).toString();
     auto args = QProcess::splitCommand(SettingsManager::get("LSP/Args " + language).toString().trimmed());
     const auto command = Util::hostCommand(program, args);
     lsp = new LSPClient(command.first, command.second);
-}
-
-void LanguageServer::performConnection()
-{
-    if (lsp == nullptr)
-    {
-        LOG_WARN("Skipping establishement of connections as lsp client is nullptr");
-        return;
-    }
-    connect(lsp, &LSPClient::onError, this, &LanguageServer::onLSPServerErrorArrived);
-    connect(lsp, &LSPClient::onRequest, this, &LanguageServer::onLSPServerRequestArrived);
+    connect(lsp, &LSPClient::errorReceived, this, &LanguageServer::onLSPServerErrorArrived);
+    connect(lsp, &LSPClient::requestReceived, this, &LanguageServer::onLSPServerRequestArrived);
     connect(lsp, &LSPClient::onServerError, this, &LanguageServer::onLSPServerProcessError);
-    connect(lsp, &LSPClient::onResponse, this, &LanguageServer::onLSPServerResponseArrived);
+    connect(lsp, &LSPClient::responseReceived, this, &LanguageServer::onLSPServerResponseArrived);
     connect(lsp, &LSPClient::onNotify, this, &LanguageServer::onLSPServerNotificationArrived);
     connect(lsp, &LSPClient::onServerFinished, this, &LanguageServer::onLSPServerProcessFinished);
     connect(lsp, &LSPClient::newStderr, this, &LanguageServer::onLSPServerNewStderr);
+}
 
-    LOG_INFO("All language server connections have been established");
+void LanguageServer::stopClient()
+{
+    if (lsp != nullptr)
+    {
+        disconnect(lsp, nullptr, this, nullptr);
+        if (initialized)
+        {
+            lsp->shutdown();
+            lsp->exit();
+        }
+        delete lsp;
+        lsp = nullptr;
+    }
+    resetClientState();
+}
+
+void LanguageServer::discardFailedClient()
+{
+    if (lsp != nullptr)
+    {
+        disconnect(lsp, nullptr, this, nullptr);
+        lsp->deleteLater();
+        lsp = nullptr;
+    }
+    resetClientState();
+}
+
+void LanguageServer::resetClientState()
+{
+    cancelCompletion();
+    initialized = false;
+    serverDocumentOpen = false;
+    initializeRequestId.clear();
+    serverCapabilities = {};
 }
 
 Editor::CodeEditor::SeverityLevel LanguageServer::lspSeverity(int in)
@@ -220,21 +278,124 @@ Editor::CodeEditor::SeverityLevel LanguageServer::lspSeverity(int in)
     return Editor::CodeEditor::SeverityLevel::Error;
 }
 
-void LanguageServer::initializeLSP(QString const &filePath)
+void LanguageServer::initializeLSP()
 {
-    QFileInfo info(filePath);
-    std::string uri = "file://" + info.absoluteDir().absolutePath().toStdString();
-    option<DocumentUri> rootUri(uri);
-    lsp->initialize(rootUri);
+    const auto rootPath = QFileInfo(openFile).absolutePath();
+    const auto rootUri = QUrl::fromLocalFile(rootPath).toString(QUrl::FullyEncoded).toStdString();
+    const QJsonObject completionItem{{"snippetSupport", false}, {"insertReplaceSupport", true}};
+    const QJsonObject completion{{"completionItem", completionItem}, {"contextSupport", true}};
+    const QJsonObject capabilities{{"general", QJsonObject{{"positionEncodings", QJsonArray{"utf-16"}}}},
+                                   {"workspace", QJsonObject{{"configuration", true}}},
+                                   {"textDocument", QJsonObject{{"completion", completion}}}};
+    initializeRequestId = QString::fromStdString(lsp->initialize(DocumentUri(rootUri), capabilities));
 }
-// ---------------------------- LSP SLOTS ------------------------
+
+void LanguageServer::openServerDocument()
+{
+    if (m_editor == nullptr || !isDocumentOpen())
+        return;
+
+    synchronizedText = m_editor->toPlainText();
+    const auto languageId = language == "C++" ? std::string("cpp") : language.toLower().toStdString();
+    lsp->didOpen(documentUri.toStdString(), synchronizedText.toStdString(), languageId, ++documentVersion);
+    serverDocumentOpen = true;
+}
+
+bool LanguageServer::synchronizeDocument()
+{
+    if (m_editor == nullptr || !serverDocumentOpen)
+        return false;
+
+    const auto text = m_editor->toPlainText();
+    if (text == synchronizedText)
+        return true;
+
+    const auto sync = serverCapabilities.value("textDocumentSync");
+    const int syncKind = sync.isObject() ? sync.toObject().value("change").toInt() : sync.toInt();
+    if (syncKind != fullSync && syncKind != incrementalSync)
+        return false;
+
+    TextDocumentContentChangeEvent change;
+    change.text = text.toStdString();
+    if (syncKind == incrementalSync)
+    {
+        // Replace the previous snapshot as one incremental change, using UTF-16 positions.
+        const int lastLine = static_cast<int>(synchronizedText.count('\n'));
+        const int lastColumn = static_cast<int>(synchronizedText.size() - synchronizedText.lastIndexOf('\n') - 1);
+        change.range = Range{Position{0, 0}, Position{lastLine, lastColumn}};
+    }
+    std::vector<TextDocumentContentChangeEvent> changes{std::move(change)};
+    lsp->didChange(documentUri.toStdString(), changes, lintingEnabled(), ++documentVersion);
+    synchronizedText = text;
+    return true;
+}
+
+void LanguageServer::queueCompletion(const QString &triggerCharacter)
+{
+    if (m_editor == nullptr || !m_editor->canShowCompletions())
+        return;
+
+    completionRequest =
+        CompletionRequest{m_editor->document()->revision(), m_editor->textCursor().position(), triggerCharacter, {}};
+    completionTimer.start();
+}
+
+bool LanguageServer::completionIsCurrent() const
+{
+    return completionRequest && m_editor != nullptr && m_editor->canShowCompletions() &&
+           m_editor->document()->revision() == completionRequest->revision &&
+           m_editor->textCursor().position() == completionRequest->position;
+}
+
+void LanguageServer::requestCompletion()
+{
+    if (!completionIsCurrent())
+    {
+        cancelCompletion();
+        return;
+    }
+    if (!initialized)
+        return;
+
+    const auto provider = serverCapabilities.value("completionProvider");
+    const auto triggerCharacters = provider.toObject().value("triggerCharacters").toArray();
+    const auto &trigger = completionRequest->triggerCharacter;
+    const bool serverTrigger = triggerCharacters.contains(trigger);
+    const bool identifier = !trigger.isEmpty() && isIdentifierCharacter(trigger.back());
+    if (!provider.isObject() || (!serverTrigger && !identifier) || !synchronizeDocument())
+    {
+        cancelCompletion();
+        return;
+    }
+
+    CompletionContext context;
+    const auto triggerText = trigger.toStdString();
+    if (serverTrigger)
+    {
+        context.triggerKind = CompletionTriggerKind::TriggerCharacter;
+        context.triggerCharacter = triggerText;
+    }
+    const auto cursor = m_editor->textCursor();
+    const Position position{cursor.blockNumber(), cursor.positionInBlock()};
+    completionRequest->id = QString::fromStdString(lsp->completion(documentUri.toStdString(), position, context));
+}
+
+void LanguageServer::cancelCompletion()
+{
+    completionTimer.stop();
+    completionRequest.reset();
+    if (m_editor != nullptr)
+        m_editor->dismissCompletions();
+}
 
 void LanguageServer::onLSPServerNotificationArrived(QString const &method, QJsonObject const &param)
 {
-    if (method == "textDocument/publishDiagnostics" && m_editor != nullptr) // Linting
+    if (method == "textDocument/publishDiagnostics" && serverDocumentOpen && m_editor != nullptr && lintingEnabled() &&
+        QUrl(param.value("uri").toString()) == QUrl(documentUri) &&
+        param.value("version").toInt(documentVersion) == documentVersion)
     {
         m_editor->clearSquiggle();
-        QJsonArray doc = QJsonDocument::fromVariant(param.toVariantMap()).object()["diagnostics"].toArray();
+        const auto doc = param.value("diagnostics").toArray();
         for (auto e : doc)
         {
             QString tooltip = e.toObject()["message"].toString();
@@ -260,37 +421,66 @@ void LanguageServer::onLSPServerNotificationArrived(QString const &method, QJson
     }
 }
 
-void LanguageServer::onLSPServerResponseArrived(QJsonObject const &method, // NOLINT: It can be made static.
-                                                QJsonObject const &param)
+void LanguageServer::onLSPServerResponseArrived(const QJsonValue &id, const QJsonValue &result)
 {
-    LOG_INFO("Response from Server has arrived");
+    if (!initializeRequestId.isEmpty() && id.toString() == initializeRequestId)
+    {
+        initializeRequestId.clear();
+        serverCapabilities = result.toObject().value("capabilities").toObject();
+        initialized = true;
+        lsp->initialized();
+        openServerDocument();
+        if (completionRequest && !completionTimer.isActive())
+            requestCompletion();
+        return;
+    }
+
+    if (!completionRequest || completionRequest->id.isEmpty() || completionRequest->id != id.toString())
+        return;
+
+    if (completionIsCurrent())
+        m_editor->showCompletions(completionCandidates(result, m_editor->textCursor()));
+    completionRequest.reset();
 }
 
-void LanguageServer::onLSPServerRequestArrived(QString const &method, // NOLINT: It can be made static.
-                                               QJsonObject const &param, QJsonObject const &id)
+void LanguageServer::onLSPServerRequestArrived(const QString &method, const QJsonValue &params, const QJsonValue &id)
 {
-    LOG_INFO("Request from Sever has arrived. " << INFO_OF(method));
+    if (method == "workspace/configuration")
+    {
+        QJsonArray configuration;
+        const auto items = params.toObject().value("items").toArray();
+        for (qsizetype i = 0; i < items.size(); ++i)
+            configuration.append(QJsonValue::Null);
+        lsp->sendResponse(id, configuration);
+    }
+    else
+        lsp->sendErrorResponse(id, -32601, QStringLiteral("Method not supported"));
 }
 
-void LanguageServer::onLSPServerErrorArrived(QJsonObject const &id, QJsonObject const &error)
+void LanguageServer::onLSPServerErrorArrived(const QJsonValue &id, const QJsonObject &error)
 {
-    QString ID;
-    QString ERR;
-    ID = QJsonDocument::fromVariant(id.toVariantMap()).toJson();
-    ERR = QJsonDocument::fromVariant(error.toVariantMap()).toJson();
+    if (completionRequest && !completionRequest->id.isEmpty() && completionRequest->id == id.toString())
+        cancelCompletion();
 
-    LOG_ERR("ID is \n" << ID);
-    LOG_ERR("ERR is \n" << ERR);
+    const int code = error.value("code").toInt();
+    if (code != -32800 && code != -32801 && code != -32802)
+        LOG_WARN("Language server request failed: " << QJsonDocument(error).toJson(QJsonDocument::Compact));
 
-    if (logger != nullptr)
-        logger->error(tr("Language Server [%1]").arg(language),
-                      tr("Language server sent an error. Please check log for details."));
+    if (!initializeRequestId.isEmpty() && initializeRequestId == id.toString())
+    {
+        discardFailedClient();
+        if (logger != nullptr)
+            logger->error(tr("Language Server [%1]").arg(language),
+                          tr("Language server sent an error. Please check log for details."));
+    }
 }
 
 void LanguageServer::onLSPServerProcessError(QProcess::ProcessError const &error)
 {
     LOG_WARN_IF(error == QProcess::Crashed, "LSP Process errored out " << INFO_OF(error));
     LOG_ERR_IF(error != QProcess::Crashed, "LSP Process errored out " << INFO_OF(error));
+    if (error == QProcess::FailedToStart)
+        discardFailedClient();
     if (logger == nullptr)
         return;
     switch (error)
@@ -322,6 +512,7 @@ void LanguageServer::onLSPServerProcessFinished(int exitCode, QProcess::ExitStat
 {
     LOG_INFO_IF(exitCode == 0, "LSP Finished with exit code " << exitCode << INFO_OF(language) << INFO_OF(status));
     LOG_WARN_IF(exitCode != 0, "LSP Finished with exit code " << exitCode << INFO_OF(language) << INFO_OF(status));
+    discardFailedClient();
 }
 
 void LanguageServer::onLSPServerNewStderr(const QString &content) // NOLINT: It can be made static

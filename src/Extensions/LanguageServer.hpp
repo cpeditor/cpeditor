@@ -20,7 +20,10 @@
 
 #include "Editor/CodeEditor.hpp"
 #include <QJsonObject>
+#include <QPointer>
 #include <QProcess>
+#include <QTimer>
+#include <optional>
 
 class MessageLogger;
 class LSPClient;
@@ -46,27 +49,54 @@ class LanguageServer : public QObject
 
   private slots:
     void onLSPServerNotificationArrived(QString const &method, QJsonObject const &param);
-    void onLSPServerResponseArrived(QJsonObject const &method, QJsonObject const &param);
-    void onLSPServerRequestArrived(QString const &method, QJsonObject const &param, QJsonObject const &id);
-    void onLSPServerErrorArrived(QJsonObject const &id, QJsonObject const &error);
+    void onLSPServerResponseArrived(const QJsonValue &id, const QJsonValue &result);
+    void onLSPServerRequestArrived(const QString &method, const QJsonValue &params, const QJsonValue &id);
+    void onLSPServerErrorArrived(const QJsonValue &id, const QJsonObject &error);
     void onLSPServerProcessError(QProcess::ProcessError const &error);
     void onLSPServerProcessFinished(int exitCode, QProcess::ExitStatus status);
     void onLSPServerNewStderr(const QString &content);
 
   private:
-    void performConnection();
     void createClient();
-    bool shouldCreateClient();
+    void stopClient();
+    void discardFailedClient();
+    void resetClientState();
+    bool lintingEnabled() const;
+    bool autocompleteEnabled() const;
 
     static Editor::CodeEditor::SeverityLevel lspSeverity(int in);
-    void initializeLSP(QString const &filePath);
+    void initializeLSP();
+    void openServerDocument();
+    bool synchronizeDocument();
+    void queueCompletion(const QString &triggerCharacter);
+    void requestCompletion();
+    void cancelCompletion();
+    bool completionIsCurrent() const;
 
-    Editor::CodeEditor *m_editor = nullptr;
-    MessageLogger *logger = nullptr;
+    struct CompletionRequest
+    {
+        int revision;
+        int position;
+        QString triggerCharacter;
+        QString id;
+    };
+
+    QPointer<Editor::CodeEditor> m_editor;
+    QPointer<MessageLogger> logger;
     LSPClient *lsp = nullptr;
-    bool isInitialized = false;
-    QString language;
+    const QString language;
     QString openFile;
+    QString documentUri;
+    QString synchronizedText;
+    QString initializeRequestId;
+    QJsonObject serverCapabilities;
+    bool initialized = false;
+    bool serverDocumentOpen = false;
+    int documentVersion = 0;
+    QTimer completionTimer;
+    QMetaObject::Connection completionConnection;
+    QMetaObject::Connection cancellationConnection;
+    std::optional<CompletionRequest> completionRequest;
 };
 } // namespace Extensions
 
