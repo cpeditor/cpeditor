@@ -27,7 +27,7 @@
   {
     "name": "Editor Font",
     "type": "QFont",
-    "default": "[](){ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
+    "default": "[]{ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
     "param": "true",
     "noDoc": true,
     "tip": "The font of the code editor"
@@ -1116,7 +1116,7 @@
   {
     "name": "Test Cases Font",
     "type": "QFont",
-    "default": "[](){ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
+    "default": "[]{ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
     "param": "true",
     "noDoc": true,
     "tip": "The font of test cases"
@@ -1130,7 +1130,7 @@
   {
     "name": "Message Logger Font",
     "type": "QFont",
-    "default": "[](){ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
+    "default": "[]{ QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont); font.setStyleHint(QFont::TypeWriter); return font; }()",
     "param": "true",
     "noDoc": true,
     "tip": "The font of the message logger"

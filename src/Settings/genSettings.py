@@ -80,10 +80,10 @@ def writeInfo(f, obj, lst):
         if typename == "QMap":
             final = t["final"]
             tempname = f"QMap:{final}"
-        dependsString = "{"
-        for depend in depends:
-            dependsString += f"{{{json.dumps(depend.get('name', ''))}, [](const QVariant &var) {{ {depend.get('check', 'return var.toBool();')} }}}}, "
-        dependsString += "}"
+        # One-line list: no trailing comma (clang-tidy readability-trailing-comma)
+        dependsString = "{" + ", ".join(
+            f"{{{json.dumps(depend.get('name', ''))}, [](const QVariant &var) {{ {depend.get('check', 'return var.toBool();')} }}}}"
+            for depend in depends) + "}"
         old = t.get("old", [])
         f.write(
             f"    {lst}.append(SettingInfo {{{json.dumps(name)}, {trdesc}, {json.dumps(desc)}, \"{tempname}\", \"{ui}\", {trtip}, {json.dumps(tip)}, {docAnchor}, {json.dumps(noDoc)}, {json.dumps(requireAllDepends)}, {json.dumps(immediatelyApply)}, {onApply}, {dependsString}, {{{json.dumps(old)[1:-1]}}}, ")
