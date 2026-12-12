@@ -608,6 +608,11 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
 
     if (isUntitled() && !isTextChanged())
     {
+        // LeetCode-style problems: the extension sends the whole starting file (helpers + starter code + main)
+        const QString starterCode = data.doc["cpeditorCode"].toString();
+        if (!starterCode.isEmpty() && language == "C++")
+            editor->setPlainText(starterCode);
+
         QString comments = SettingsHelper::getCompetitiveCompanionHeadComments().replace(
             "${time}",
             QDateTime::currentDateTime().toString(SettingsHelper::getCompetitiveCompanionHeadCommentsTimeFormat()));
