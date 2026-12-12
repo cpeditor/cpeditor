@@ -29,6 +29,33 @@ CFTool::CFTool(const QString &path, MessageLogger *logger) : CFToolPath(path)
 
 CFTool::~CFTool() = default;
 
+// Only the lines between "cpeditor-submit-begin" and "cpeditor-submit-end" (if present)
+static QString markedRegion(const QString &source)
+{
+    const QStringList lines = source.split('\n');
+    int begin = -1;
+    for (int i = 0; i < lines.size(); ++i)
+    {
+        if (lines[i].contains("cpeditor-submit-begin", Qt::CaseInsensitive))
+        {
+            begin = i;
+            break;
+        }
+    }
+    if (begin < 0)
+        return source;
+    int end = lines.size();
+    for (int i = begin + 1; i < lines.size(); ++i)
+    {
+        if (lines[i].contains("cpeditor-submit-end", Qt::CaseInsensitive))
+        {
+            end = i;
+            break;
+        }
+    }
+    return lines.mid(begin + 1, end - begin - 1).join('\n').trimmed() + '\n';
+}
+
 void CFTool::submit(const QString &filePath, const QString &url, const QString &language)
 {
     LOG_INFO(INFO_OF(filePath) << INFO_OF(url) << INFO_OF(language));
@@ -57,7 +84,7 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
     }
 
     // Always keep the code on the clipboard, in case the extension is missing or the site changes
-    QGuiApplication::clipboard()->setText(sourceCode);
+    QGuiApplication::clipboard()->setText(markedRegion(sourceCode));
 
     QString targetUrl = url.contains("codeforces.com") ? buildSubmitUrl(url) : url;
     if (targetUrl.isEmpty())
