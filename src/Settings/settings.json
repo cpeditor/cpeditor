@@ -365,7 +365,21 @@
       "tip": "Also suggest names (variables, functions) already used in the file."
   },
   {
+      "name": "Colorful Buttons",
+      "desc": "Colorful Compile, Run and Submit buttons",
+      "type": "bool",
+      "default": true,
+      "tip": "With the Modern Dark style: blue Compile, green Run, teal Compile and Run, orange Submit."
+  },
+  {
       "name": "Completion/Default Snippets Added",
+      "type": "bool",
+      "default": false,
+      "notr": true,
+      "noDoc": true
+  },
+  {
+      "name": "Setup/Appearance Defaults Applied",
       "type": "bool",
       "default": false,
       "notr": true,
@@ -679,6 +693,55 @@
           }
       ],
       "tip": "When you click Submit, the browser opens the problem and the extension pastes your code and picks the language.\nTurn this on to also click the site's Submit button for you."
+  },
+  {
+      "name": "Submit/Copy Function Body Only",
+      "desc": "LeetCode: copy only the code inside your function",
+      "type": "bool",
+      "default": true,
+      "tip": "On Submit for LeetCode-style sites, copy only the code inside your function.\nOn the website click inside the function's { } and paste.\nWhen class Solution has more than one function or member variables, the whole class is copied instead."
+  },
+  {
+      "name": "Submit/Strip Debug Lines",
+      "desc": "Remove dbg(...) and cerr lines from submitted code",
+      "type": "bool",
+      "default": true,
+      "tip": "Lines that only contain dbg(...); or cerr << ...; are left out of the copied and submitted code."
+  },
+  {
+      "name": "Submit/Open Problem Page",
+      "desc": "Open the problem page in the browser on Submit",
+      "type": "bool",
+      "default": true,
+      "tip": "Turn off to only copy the code when you click Submit."
+  },
+  {
+      "name": "Compile Hints/Enable",
+      "desc": "Explain compile errors in plain English",
+      "type": "bool",
+      "default": true,
+      "tip": "Under compile errors, show hints such as \"Line 12: a ';' is missing\" for common C++ mistakes."
+  },
+  {
+      "name": "Compiler Extras/Catch Out Of Range",
+      "desc": "Catch out-of-range vector/string access (-D_GLIBCXX_DEBUG)",
+      "type": "bool",
+      "default": false,
+      "tip": "Stops the program with a clear message when you read a[n] or pop from an empty container, instead of giving random results.\nSlower; works with GCC. Turn off if you use pbds (ordered_set)."
+  },
+  {
+      "name": "Compiler Extras/Extra Warnings",
+      "desc": "Extra warnings (-Wall -Wextra -Wshadow)",
+      "type": "bool",
+      "default": false,
+      "tip": "Warns about common bugs: unused variables, shadowed names, missing returns."
+  },
+  {
+      "name": "Compiler Extras/Bigger Stack",
+      "desc": "Bigger stack for deep recursion (macOS and Windows)",
+      "type": "bool",
+      "default": false,
+      "tip": "Gives your program 256 MB of stack so deep DFS/recursion does not crash locally."
   },
   {
     "name": "Hotkey/Format",

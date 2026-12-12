@@ -247,6 +247,8 @@ add_executable(cpeditor
 
     src/Util/FileUtil.cpp
     src/Util/FileUtil.hpp
+    src/Util/CompileHints.cpp
+    src/Util/CompileHints.hpp
     src/Util/Snippets.cpp
     src/Util/Snippets.hpp
     src/Util/Singleton.hpp

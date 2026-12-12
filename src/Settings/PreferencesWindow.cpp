@@ -231,7 +231,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
             .end()
         .end()
         .dir(TRKEY("Appearance"))
-            .page(TRKEY("General"),{"Locale", "UI Style", "Editor Theme", "Opacity", "Test Case Maximum Height",
+            .page(TRKEY("General"),{"Locale", "UI Style", "Colorful Buttons", "Editor Theme", "Opacity", "Test Case Maximum Height",
                                     "Show Compile And Run Only", "Display EOLN In Diff", "Extra Bottom Margin",
                                     "Error Message Color", "Warn Message Color"})
             .page(TRKEY("Suggestions"), {"Completion/Enable", "Completion/Minimum Prefix Length", "Completion/Words From File"})
@@ -239,6 +239,8 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                                   "Use Custom Application Font", "Custom Application Font"})
         .end()
         .dir(TRKEY("Actions"))
+            .page(TRKEY("Compiler Extras"), {"Compile Hints/Enable", "Compiler Extras/Catch Out Of Range",
+                "Compiler Extras/Extra Warnings", "Compiler Extras/Bigger Stack"})
             .page(TRKEY("Save"), {"Save Faster", "Save File On Compilation", "Save File On Execution", "Save Tests"})
             .page(TRKEY("Auto Save"), {"Auto Save", "Auto Save Interval", "Auto Save Interval Type"})
 #if defined(Q_OS_UNIX) && (!defined(Q_OS_MACOS))
@@ -272,8 +274,9 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 "Competitive Companion/Head Comments", "Competitive Companion/Head Comments Time Format",
                 "Competitive Companion/Head Comments Powered By CP Editor", "Competitive Companion/LeetCode Starter File",
                 "Competitive Companion/Ready File For Other Sites",
-                "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",
-                "Competitive Companion/Auto Click Submit"}, false)
+                "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names"}, false)
+            .page(TRKEY("Submit"), {"Submit/Copy Function Body Only", "Submit/Strip Debug Lines", "Submit/Open Problem Page",
+                "Competitive Companion/Auto Click Submit"})
             .page(TRKEY("CF Tool"), {"CF/Enable","CF/Path", "CF/Show Toast Messages"})
             .page(TRKEY("WakaTime"),{"WakaTime/Enable", "WakaTime/Path", "WakaTime/Api Key", "WakaTime/Proxy"})
         .end()

@@ -11,8 +11,7 @@
             "selected-text-color": "#d8dee9"
         },
         "Keyword": {
-            "text-color": "#c695c6",
-            "italic": true
+            "text-color": "#c695c6"
         },
         "ControlFlow": {
             "text-color": "#c695c6"
@@ -27,13 +26,13 @@
             "text-color": "#f97b58"
         },
         "BuiltIn": {
-            "text-color": "#fac863"
+            "text-color": "#5fb4b4"
         },
         "Extension": {
             "text-color": "#fac863"
         },
         "Preprocessor": {
-            "text-color": "#ec5f66"
+            "text-color": "#c695c6"
         },
         "Attribute": {
             "text-color": "#fac863"
@@ -42,7 +41,7 @@
             "text-color": "#99c794"
         },
         "SpecialChar": {
-            "text-color": "#f99157"
+            "text-color": "#5fb4b4"
         },
         "String": {
             "text-color": "#99c794"
@@ -57,28 +56,28 @@
             "text-color": "#99c794"
         },
         "DataType": {
-            "text-color": "#fac863",
+            "text-color": "#c695c6",
             "italic": true
         },
         "DecVal": {
-            "text-color": "#f99157"
+            "text-color": "#f9ae58"
         },
         "BaseN": {
-            "text-color": "#f99157"
+            "text-color": "#f9ae58"
         },
         "Float": {
-            "text-color": "#f99157"
+            "text-color": "#f9ae58"
         },
         "Constant": {
-            "text-color": "#f99157",
-            "bold": true
+            "text-color": "#ec5f66"
         },
         "Comment": {
             "text-color": "#a6acb9",
             "italic": true
         },
         "Documentation": {
-            "text-color": "#a6acb9"
+            "text-color": "#a6acb9",
+            "italic": true
         },
         "Annotation": {
             "text-color": "#a6acb9"
@@ -100,7 +99,7 @@
             "bold": true
         },
         "Others": {
-            "text-color": "#6699cc"
+            "text-color": "#f9ae58"
         },
         "Error": {
             "text-color": "#ec5f66",
@@ -113,9 +112,9 @@
         "BracketMatching": "#5c6773",
         "CurrentLine": "#343d46",
         "IconBorder": "#303841",
-        "IndentationLine": "#4f5b66",
+        "IndentationLine": "#3b4550",
         "LineNumbers": "#65737e",
-        "CurrentLineNumber": "#fac863",
+        "CurrentLineNumber": "#d8dee9",
         "MarkBookmark": "#6699cc",
         "MarkBreakpointActive": "#ec5f66",
         "MarkBreakpointReached": "#f9ae58",
@@ -134,7 +133,7 @@
         "TemplatePlaceholder": "#4f5b66",
         "TemplateFocusedPlaceholder": "#5c6773",
         "TemplateReadOnlyPlaceholder": "#343d46",
-        "TextSelection": "#4f5b66",
+        "TextSelection": "#4e5a65",
         "WordWrapMarker": "#4f5b66"
     }
 }

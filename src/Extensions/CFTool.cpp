@@ -57,31 +57,26 @@ static QString markedRegion(const QString &source)
     return lines.mid(begin + 1, end - begin - 1).join('\n').trimmed() + '\n';
 }
 
-// Function-style judges (LeetCode etc.) only want "class Solution { ... };"
-static QString solutionClass(const QString &source)
+// Index of the brace closing the one at `open`, skipping comments, strings and chars; -1 if never closed
+static int matchingBrace(const QString &source, int open)
 {
-    static const QRegularExpression re(R"((^|\n)[ \t]*class\s+Solution\b[^{;]*\{)");
-    const auto m = re.match(source);
-    if (!m.hasMatch())
-        return QString();
-    const int start = m.capturedStart() + m.capturedLength(1);
     int depth = 0;
-    for (int i = m.capturedEnd() - 1; i < source.size(); ++i)
+    for (int i = open; i < source.size(); ++i)
     {
         const QChar c = source[i];
         if (c == '/' && i + 1 < source.size() && source[i + 1] == '/')
         {
-            const int nl = source.indexOf('\n', i);
+            const int nl = static_cast<int>(source.indexOf('\n', i));
             if (nl < 0)
-                return QString();
+                return -1;
             i = nl;
             continue;
         }
         if (c == '/' && i + 1 < source.size() && source[i + 1] == '*')
         {
-            const int close = source.indexOf("*/", i + 2);
+            const int close = static_cast<int>(source.indexOf("*/", i + 2));
             if (close < 0)
-                return QString();
+                return -1;
             i = close + 1;
             continue;
         }
@@ -96,9 +91,92 @@ static QString solutionClass(const QString &source)
         if (c == '{')
             ++depth;
         else if (c == '}' && --depth == 0)
-            return source.mid(start, i + 1 - start).trimmed() + ";\n";
+            return i;
     }
-    return QString();
+    return -1;
+}
+
+// Function-style judges (LeetCode etc.) only want "class Solution { ... };"
+static QString solutionClass(const QString &source)
+{
+    static const QRegularExpression re(R"((^|\n)[ \t]*class\s+Solution\b[^{;]*\{)");
+    const auto m = re.match(source);
+    if (!m.hasMatch())
+        return QString();
+    const int start = static_cast<int>(m.capturedStart() + m.capturedLength(1));
+    const int close = matchingBrace(source, static_cast<int>(m.capturedEnd() - 1));
+    if (close < 0)
+        return QString();
+    return source.mid(start, close + 1 - start).trimmed() + ";\n";
+}
+
+// The code inside the only function of `cls` (a "class Solution { ... };"), ready to paste with the cursor inside
+// LeetCode's own function. Empty when the class has more than one function or any member variable.
+static QString solutionFunctionBody(const QString &cls)
+{
+    const int classOpen = static_cast<int>(cls.indexOf('{'));
+    const int classClose = classOpen < 0 ? -1 : matchingBrace(cls, classOpen);
+    if (classClose < 0)
+        return QString();
+
+    int blocks = 0;
+    int bodyOpen = -1;
+    int bodyClose = -1;
+    for (int i = classOpen + 1; i < classClose; ++i)
+    {
+        const QChar c = cls[i];
+        if (c == '/' && i + 1 < cls.size() && (cls[i + 1] == '/' || cls[i + 1] == '*'))
+        {
+            const bool line = cls[i + 1] == '/';
+            const int end = static_cast<int>(line ? cls.indexOf('\n', i) : cls.indexOf("*/", i + 2));
+            if (end < 0)
+                return QString();
+            i = line ? end : end + 1;
+            continue;
+        }
+        if (c == ';')
+            return QString(); // a member variable or declaration: keep the whole class
+        if (c == '{')
+        {
+            const int close = matchingBrace(cls, i);
+            if (close < 0 || ++blocks > 1)
+                return QString();
+            bodyOpen = i;
+            bodyClose = close;
+            i = close;
+        }
+    }
+    if (blocks != 1)
+        return QString();
+
+    QStringList lines = cls.mid(bodyOpen + 1, bodyClose - bodyOpen - 1).split('\n');
+    while (!lines.isEmpty() && lines.first().trimmed().isEmpty())
+        lines.removeFirst();
+    while (!lines.isEmpty() && lines.last().trimmed().isEmpty())
+        lines.removeLast();
+    if (lines.isEmpty())
+        return QString();
+    // The cursor already sits at the right indentation on LeetCode, so only the first line loses its indent
+    lines.first() = lines.first().trimmed();
+    for (auto &line : lines)
+    {
+        while (line.endsWith(' ') || line.endsWith('\t') || line.endsWith('\r'))
+            line.chop(1);
+    }
+    return lines.join('\n');
+}
+
+// Removes lines that only print debug output: "dbg(...);" and "cerr << ...;"
+static QString stripDebugLines(const QString &code)
+{
+    static const QRegularExpression debugLine(R"(^\s*(?:dbg\s*\([^;]*\)|(?:std::)?cerr\s*<<[^;]*)\s*;\s*(?://.*)?$)");
+    QStringList kept;
+    for (const auto &line : code.split('\n'))
+    {
+        if (!debugLine.match(line).hasMatch())
+            kept.push_back(line);
+    }
+    return kept.join('\n');
 }
 
 static bool isFunctionStyleJudge(const QString &url)
@@ -126,7 +204,7 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
     }
 
     QTextStream in(&file);
-    const QString sourceCode = in.readAll();
+    QString sourceCode = in.readAll();
     file.close();
 
     if (sourceCode.trimmed().isEmpty())
@@ -135,22 +213,53 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
         return;
     }
 
+    if (SettingsHelper::isSubmitStripDebugLines())
+        sourceCode = stripDebugLines(sourceCode);
+
     // Always keep the code on the clipboard, in case the extension is missing or the site changes
     QString toCopy = markedRegion(sourceCode);
+    bool functionBodyOnly = false;
     if (toCopy == sourceCode && isFunctionStyleJudge(url))
     {
         const QString cls = solutionClass(sourceCode);
         if (!cls.isEmpty())
+        {
             toCopy = cls;
+            if (SettingsHelper::isSubmitCopyFunctionBodyOnly())
+            {
+                const QString body = solutionFunctionBody(cls);
+                if (!body.isEmpty())
+                {
+                    toCopy = body;
+                    functionBodyOnly = true;
+                }
+            }
+        }
     }
     QGuiApplication::clipboard()->setText(toCopy);
+
+    if (functionBodyOnly)
+        log->info(tr("Submit"), tr("Copied the code inside your function (%1 lines). On the website, click inside the "
+                                   "function's { } and press Ctrl+V/Cmd+V.")
+                                    .arg(toCopy.count('\n') + 1));
+    else if (isFunctionStyleJudge(url))
+        log->info(tr("Submit"), tr("Copied class Solution. On the website, select all (Ctrl+A/Cmd+A) in the editor, "
+                                   "then press Ctrl+V/Cmd+V."));
+    else
+        log->info(tr("Submit"), tr("Source copied to clipboard (%1 chars)").arg(toCopy.length()));
+
+    if (!SettingsHelper::isSubmitOpenProblemPage())
+    {
+        showToastMessage(tr("Code copied"));
+        return;
+    }
 
     QString targetUrl = url.contains("codeforces.com") ? buildSubmitUrl(url) : url;
     if (targetUrl.isEmpty())
         targetUrl = url;
 
     // Hand the code to the Competitive Companion extension: it reads the token from the address,
-    // fetches the code from CP Editor's companion port, fills in the form and clicks Submit
+    // fetches the code from CP Editor's companion port and fills in the form
     const int port = SettingsHelper::getCompetitiveCompanionConnectionPort();
     bool handedOff = false;
     if (port > 0)
@@ -161,8 +270,6 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
         handedOff = true;
     }
 
-    log->info(tr("Submit"), tr("Source copied to clipboard (%1 chars)").arg(sourceCode.length()));
-
     if (!QDesktopServices::openUrl(QUrl(targetUrl)))
     {
         log->error(tr("Submit"), tr("Failed to open the submission page in the browser."));
@@ -172,16 +279,14 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
 
     if (handedOff)
     {
-        log->info(tr("Submit"),
-                  tr("Opened %1. The Competitive Companion extension will paste your code and click Submit. "
-                     "If it doesn't, paste with Ctrl+V/Cmd+V and click Submit.")
-                      .arg(QUrl(url).host()));
+        log->info(tr("Submit"), tr("Opened %1. The Competitive Companion extension will paste your code. If it "
+                                   "doesn't, paste it yourself as described above.")
+                                    .arg(QUrl(url).host()));
         showToastMessage(tr("Submitting in the browser"));
     }
     else
     {
-        log->info(tr("Submit"), tr("Submission page opened. Paste with Ctrl+V/Cmd+V and click Submit. "
-                                   "(Turn on the Competitive Companion port to let the extension submit for you.)"));
+        log->info(tr("Submit"), tr("Submission page opened. Paste with Ctrl+V/Cmd+V and click Submit."));
         showToastMessage(tr("Code copied — paste and click Submit"));
     }
 }

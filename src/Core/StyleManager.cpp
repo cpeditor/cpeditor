@@ -17,6 +17,7 @@
 
 #include "Core/StyleManager.hpp"
 #include "Core/EventLogger.hpp"
+#include "generated/SettingsHelper.hpp"
 #include <QApplication>
 #include <QPalette>
 #include <QSettings>
@@ -51,6 +52,8 @@ bool StyleManager::setStyle(const QString &styleName)
     if (currentStyle == styleName)
     {
         LOG_INFO("The style is not changed. " << INFO_OF(styleName));
+        // Other appearance options (e.g. colorful buttons) may have changed
+        qApp->setStyleSheet(currentStyle == "Modern Dark" ? modernDarkStyleSheet() : QString());
         return true;
     }
 
@@ -197,7 +200,19 @@ QToolTip { background: #232a31; color: #d8dee9; border: 1px solid #4f5b66; paddi
 QGroupBox { border: 1px solid #3b4550; border-radius: 6px; margin-top: 10px; padding-top: 6px; }
 QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: #a6acb9; }
 QStatusBar { background: #1b2128; color: #a6acb9; }
-)";
+)" + QString(SettingsHelper::isColorfulButtons() ? R"(
+QPushButton#compile { background: #6699cc; color: #1b2128; border: none; font-weight: bold; }
+QPushButton#compile:hover { background: #82aedb; }
+QPushButton#runOnly { background: #99c794; color: #1b2128; border: none; font-weight: bold; }
+QPushButton#runOnly:hover { background: #b0d6ab; }
+QPushButton#run { background: #5fb4b4; color: #1b2128; border: none; font-weight: bold; }
+QPushButton#run:hover { background: #7cc6c6; }
+QPushButton#submitButton { background: #f99157; color: #1b2128; border: none; font-weight: bold; }
+QPushButton#submitButton:hover { background: #fbab7e; }
+QPushButton#compile:disabled, QPushButton#runOnly:disabled, QPushButton#run:disabled,
+QPushButton#submitButton:disabled { background: #3b4550; color: #65737e; }
+)"
+                                                 : "");
 }
 
 QPalette StyleManager::darkFusionPalette()

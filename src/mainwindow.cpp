@@ -31,6 +31,7 @@
 #include "Settings/DefaultPathManager.hpp"
 #include "Settings/FileProblemBinder.hpp"
 #include "Settings/PreferencesWindow.hpp"
+#include "Util/CompileHints.hpp"
 #include "Util/FileUtil.hpp"
 #include "Util/Util.hpp"
 #include "Widgets/Stopwatch.hpp"
@@ -309,6 +310,7 @@ void MainWindow::setCFToolUI()
     if (submitToCodeforces == nullptr)
     {
         submitToCodeforces = new QPushButton(tr("Submit"), this);
+        submitToCodeforces->setObjectName("submitButton");
         cftool = new Extensions::CFTool(cftoolPath, log);
         connect(cftool, &Extensions::CFTool::requestToastMessage, this, &MainWindow::requestToastMessage);
         ui->compileAndRunButtons->addWidget(submitToCodeforces);
@@ -1583,6 +1585,11 @@ void MainWindow::onCompilationErrorOccurred(const QString &error)
     if (!error.trimmed().isEmpty())
     {
         log->error(tr("Compile Errors"), error);
+        if (language == "C++" && SettingsHelper::isCompileHintsEnable())
+        {
+            for (const auto &hint : Util::compileErrorHints(error))
+                log->info(tr("Fix hint"), hint);
+        }
         if (language == "Java" && error.contains("public class"))
         {
             log->warn(

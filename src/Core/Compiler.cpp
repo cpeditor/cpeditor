@@ -86,6 +86,18 @@ void Compiler::start(const QString &tmpFilePath, const QString &sourceFilePath, 
         args << QFileInfo(tmpFilePath).canonicalFilePath() << "-o" << outputPath(tmpFilePath, sourceFilePath, "C++");
         if (QFile::exists(sourceFilePath))
             args << "-I" << QFileInfo(sourceFilePath).canonicalPath();
+        if (SettingsHelper::isCompilerExtrasCatchOutOfRange())
+            args << "-D_GLIBCXX_DEBUG";
+        if (SettingsHelper::isCompilerExtrasExtraWarnings())
+            args << "-Wall" << "-Wextra" << "-Wshadow";
+        if (SettingsHelper::isCompilerExtrasBiggerStack())
+        {
+#if defined(Q_OS_MACOS)
+            args << "-Wl,-stack_size,0x10000000";
+#elif defined(Q_OS_WIN)
+            args << "-Wl,--stack,268435456";
+#endif
+        }
     }
     else if (lang == "Java")
     {

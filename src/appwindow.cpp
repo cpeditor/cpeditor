@@ -74,6 +74,14 @@ AppWindow::AppWindow(bool noRestoreSession, QWidget *parent) : QMainWindow(paren
         }
         SettingsHelper::setCompletionDefaultSnippetsAdded(true);
     }
+
+    // Switch to the Sublime-style look once; you can change it later in Preferences > Appearance
+    if (!SettingsHelper::isSetupAppearanceDefaultsApplied())
+    {
+        SettingsHelper::setEditorTheme("Sublime Mariana");
+        SettingsHelper::setUIStyle("Modern Dark");
+        SettingsHelper::setSetupAppearanceDefaultsApplied(true);
+    }
     setAcceptDrops(true);
     allocate();
     setConnections();
