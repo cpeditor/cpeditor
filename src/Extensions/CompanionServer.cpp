@@ -18,6 +18,7 @@
 #include "Extensions/CompanionServer.hpp"
 #include "Core/EventLogger.hpp"
 #include "Core/MessageLogger.hpp"
+#include "Extensions/SubmissionStore.hpp"
 #include "third_party/qhttp/src/qhttpfwd.hpp"
 #include "third_party/qhttp/src/qhttpserver.hpp"
 #include "third_party/qhttp/src/qhttpserverconnection.hpp"
@@ -69,6 +70,42 @@ bool CompanionServer::startListeningOn(int port)
         req->onEnd([res, methodType, this, isJson, req] {
             res->addHeader("connection", "close");
             res->addHeader("pragma", "no-cache");
+
+            // The browser extension fetches a solution waiting to be submitted:
+            //   GET  /cpeditor/submission/<token>       -> the solution as JSON
+            //   POST /cpeditor/submission/<token>/done  -> marks it as submitted (only once)
+            const QString path = req->url().path();
+            const QString prefix = "/cpeditor/submission/";
+            if (path.startsWith(prefix))
+            {
+                QString rest = path.mid(prefix.length());
+                if (methodType == "GET" && !rest.contains('/'))
+                {
+                    QByteArray body = SubmissionStore::job(rest);
+                    if (body.isEmpty())
+                    {
+                        res->setStatusCode(qhttp::ESTATUS_NOT_FOUND);
+                        res->end();
+                    }
+                    else
+                    {
+                        res->setStatusCode(qhttp::ESTATUS_OK);
+                        res->addHeader("content-type", "application/json");
+                        res->end(body);
+                    }
+                    return;
+                }
+                if (methodType == "POST" && rest.endsWith("/done"))
+                {
+                    rest.chop(5);
+                    res->setStatusCode(SubmissionStore::finish(rest) ? qhttp::ESTATUS_OK : qhttp::ESTATUS_NOT_FOUND);
+                    res->end();
+                    return;
+                }
+                res->setStatusCode(qhttp::ESTATUS_NOT_FOUND);
+                res->end();
+                return;
+            }
 
             if (methodType != "POST")
             {

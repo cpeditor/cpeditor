@@ -313,11 +313,11 @@ void MainWindow::setCFToolUI()
         ui->compileAndRunButtons->addWidget(submitToCodeforces);
         connect(submitToCodeforces, &QPushButton::clicked, this, [this] {
             emit confirmTriggered(this);
-            auto response = QMessageBox::warning(
-                this, tr("Sure to submit"),
-                tr("Are you sure you want to submit this solution to Codeforces?\n\n URL: %1\n Language: %2")
-                    .arg(problemURL, language),
-                QMessageBox::Yes | QMessageBox::No);
+            auto response =
+                QMessageBox::warning(this, tr("Sure to submit"),
+                                     tr("Are you sure you want to submit this solution?\n\n URL: %1\n Language: %2")
+                                         .arg(problemURL, language),
+                                     QMessageBox::Yes | QMessageBox::No);
 
             if (response == QMessageBox::Yes)
             {
@@ -330,7 +330,7 @@ void MainWindow::setCFToolUI()
                 else
                 {
                     log->clear();
-                    cftool->submit(tmpPath(), problemURL);
+                    cftool->submit(tmpPath(), problemURL, language);
                 }
             }
         });
@@ -462,7 +462,8 @@ void MainWindow::setProblemURL(const QString &url)
         return;
     problemURL = url;
     FileProblemBinder::set(filePath, url);
-    if (problemURL.contains("codeforces.com"))
+    // Submit works on any judge the Competitive Companion extension supports
+    if (problemURL.startsWith("http://") || problemURL.startsWith("https://"))
         setCFToolUI();
     emit editorFileChanged();
 }

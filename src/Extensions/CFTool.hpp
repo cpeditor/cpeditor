@@ -22,7 +22,7 @@ class CFTool : public QObject
   public:
     CFTool(const QString &path, MessageLogger *logger);
     ~CFTool() override;
-    void submit(const QString &filePath, const QString &url);
+    void submit(const QString &filePath, const QString &url, const QString &language = "C++");
     static bool check(const QString &path);
     void updatePath(const QString &p);
     static bool parseCfUrl(const QString &url, QString &contestId, QString &problemCode);
