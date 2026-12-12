@@ -16,7 +16,7 @@ class SubmissionStore
 {
   public:
     // Stores a solution for a few minutes and returns the one-time token for it
-    static QString add(const QString &url, const QString &language, const QString &source);
+    static QString add(const QString &url, const QString &language, const QString &source, bool autoSubmit = false);
     // JSON for the token, or an empty array if it is unknown, expired or already submitted
     static QByteArray job(const QString &token);
     // Marks the token as submitted. Returns false if it was unknown, expired or already used.

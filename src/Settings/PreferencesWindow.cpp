@@ -234,6 +234,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
             .page(TRKEY("General"),{"Locale", "UI Style", "Editor Theme", "Opacity", "Test Case Maximum Height",
                                     "Show Compile And Run Only", "Display EOLN In Diff", "Extra Bottom Margin",
                                     "Error Message Color", "Warn Message Color"})
+            .page(TRKEY("Suggestions"), {"Completion/Enable", "Completion/Minimum Prefix Length", "Completion/Words From File"})
             .page(TRKEY("Font"), {"Show Only Monospaced Font", "Editor Font", "Test Cases Font", "Message Logger Font",
                                   "Use Custom Application Font", "Custom Application Font"})
         .end()
@@ -269,7 +270,9 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
             .page(TRKEY("Competitive Companion"), {"Competitive Companion/Enable", "Competitive Companion/Open New Tab",
                 "Competitive Companion/Set Time Limit For Tab", "Competitive Companion/Connection Port",
                 "Competitive Companion/Head Comments", "Competitive Companion/Head Comments Time Format",
-                "Competitive Companion/Head Comments Powered By CP Editor"}, false)
+                "Competitive Companion/Head Comments Powered By CP Editor", "Competitive Companion/LeetCode Starter File",
+                "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",
+                "Competitive Companion/Auto Click Submit"}, false)
             .page(TRKEY("CF Tool"), {"CF/Enable","CF/Path", "CF/Show Toast Messages"})
             .page(TRKEY("WakaTime"),{"WakaTime/Enable", "WakaTime/Path", "WakaTime/Api Key", "WakaTime/Proxy"})
         .end()

@@ -23,13 +23,26 @@ namespace Editor
 {
 KSyntaxHighlighting::Repository KSyntaxHighlightingRepository::repository;
 
+// Adds the themes bundled with CP Editor (resources/themes) once
+static void addBundledThemes(KSyntaxHighlighting::Repository &repo)
+{
+    static bool added = false;
+    if (!added)
+    {
+        added = true;
+        repo.addCustomSearchPath(":/cpeditor-ksh");
+    }
+}
+
 KSyntaxHighlighting::Repository *KSyntaxHighlightingRepository::getSyntaxHighlightingRepository()
 {
+    addBundledThemes(repository);
     return &repository;
 }
 
 QStringList KSyntaxHighlightingRepository::themeNames()
 {
+    addBundledThemes(repository);
     QStringList names;
     for (const auto &theme : repository.themes())
         names.push_back(theme.name());

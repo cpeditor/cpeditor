@@ -82,6 +82,10 @@ class CodeSnippetsPage : public PreferencesPage
      */
     void loadSnippetsFromFiles();
 
+    void importSublimeSnippetFolder();
+
+    bool importSublimeSnippetFile(const QString &file);
+
     /**
      * @brief ask for directory and extract to files
      * @note may ask to change a file name if it's duplicated
@@ -156,6 +160,7 @@ class CodeSnippetsPage : public PreferencesPage
     QMenu *moreMenu = nullptr;
     QAction *renameAction = nullptr;
     QAction *loadSnippetsFromFilesAction = nullptr;
+    QAction *importSublimeFolderAction = nullptr;
     QAction *extractSnippetsToFilesAction = nullptr;
     QStackedWidget *rightWidget = nullptr;
     QWidget *snippetWidget = nullptr;

@@ -46,15 +46,18 @@
 #include "Editor/KSHRepository.hpp"
 #include "Editor/LanguageRepository.hpp"
 #include "Settings/SettingsManager.hpp"
+#include "Util/Snippets.hpp"
 #include "generated/SettingsHelper.hpp"
 #include <KSyntaxHighlighting/Definition>
 #include <KSyntaxHighlighting/Format>
 #include <QApplication>
 #include <QFontDatabase>
+#include <QListWidget>
 #include <QMimeData>
 #include <QPainter>
 #include <QRegularExpression>
 #include <QScrollBar>
+#include <QSet>
 #include <QTextBlock>
 #include <QTextCharFormat>
 #include <QTextStream>
@@ -398,6 +401,7 @@ void CodeEditor::paintEvent(QPaintEvent *e)
 
 void CodeEditor::focusOutEvent(QFocusEvent *e)
 {
+    hideCompletion();
     if (m_vimCursor)
     {
         setOverwriteMode(true); // makes a block cursor when focus is lost
@@ -846,7 +850,7 @@ int CodeEditor::getFirstVisibleBlock()
     return 0;
 }
 
-void CodeEditor::keyPressEvent(QKeyEvent *e)
+void CodeEditor::keyPressEventImpl(QKeyEvent *e)
 {
     /* if(m_vimCursor) */
     /* { */
@@ -1408,6 +1412,7 @@ QColor CodeEditor::getTextColor(KSyntaxHighlighting::Theme::TextStyle style)
 }
 void CodeEditor::wheelEvent(QWheelEvent *e)
 {
+    hideCompletion();
     if (e->modifiers() & Qt::ControlModifier)
     {
 
@@ -1429,4 +1434,304 @@ void CodeEditor::wheelEvent(QWheelEvent *e)
 
     QPlainTextEdit::wheelEvent(e);
 }
+
+// ---------------------------------------------------------------------------
+// Snippets and the completion popup
+
+QString CodeEditor::wordBeforeCursor(int *start) const
+{
+    auto cursor = textCursor();
+    const QString text = cursor.block().text();
+    const int col = cursor.positionInBlock();
+    int i = col;
+    while (i > 0 && (text[i - 1].isLetterOrNumber() || text[i - 1] == '_'))
+        --i;
+    if (start != nullptr)
+        *start = cursor.block().position() + i;
+    return text.mid(i, col - i);
+}
+
+QString CodeEditor::snippetNamed(const QString &name) const
+{
+    auto config = SettingsHelper::getLanguageConfig(language);
+    if (!config.getSnippets().contains(name))
+        return QString();
+    return config.getSnippet(name);
+}
+
+void CodeEditor::insertSnippet(const QString &content)
+{
+    auto cursor = textCursor();
+    const QString line = cursor.block().text();
+    int n = 0;
+    while (n < line.size() && (line[n] == ' ' || line[n] == '\t'))
+        ++n;
+    QString body = content;
+    if (SettingsHelper::isReplaceTabs())
+        body.replace('\t', m_tabReplace);
+    const auto expanded = Util::expandSnippet(body, line.left(n));
+
+    cursor.beginEditBlock();
+    if (cursor.hasSelection())
+        cursor.removeSelectedText();
+    const int pos = cursor.position();
+    cursor.insertText(expanded.text);
+    cursor.endEditBlock();
+    cursor.setPosition(pos + expanded.cursor);
+    setTextCursor(cursor);
+}
+
+void CodeEditor::setPlainTextWithCursor(const QString &text)
+{
+    const QString marker = "$(cursor)";
+    const auto index = text.indexOf(marker);
+    if (index < 0)
+    {
+        setPlainText(text);
+        return;
+    }
+    QString clean = text;
+    clean.remove(index, marker.size());
+    setPlainText(clean);
+    auto cursor = textCursor();
+    cursor.setPosition(static_cast<int>(index));
+    setTextCursor(cursor);
+    centerCursor();
+}
+
+void CodeEditor::hideCompletion()
+{
+    if (completionPopup != nullptr)
+        completionPopup->hide();
+}
+
+void CodeEditor::updateCompletion(bool force)
+{
+    if (!SettingsHelper::isCompletionEnable() || textCursor().hasSelection())
+    {
+        hideCompletion();
+        return;
+    }
+
+    const QString prefix = wordBeforeCursor();
+    const int minimum = qMax(1, SettingsHelper::getCompletionMinimumPrefixLength());
+    if (prefix.isEmpty() || (!force && prefix.size() < minimum) || prefix[0].isDigit())
+    {
+        hideCompletion();
+        return;
+    }
+
+    struct Candidate
+    {
+        QString name;
+        bool snippet;
+    };
+    QList<Candidate> found;
+    QSet<QString> seen;
+    auto consider = [&](const QString &name, bool snippet) {
+        if (seen.contains(name) || !name.startsWith(prefix, Qt::CaseInsensitive))
+            return;
+        if (!snippet && name == prefix)
+            return; // already typed in full
+        seen.insert(name);
+        found.push_back({name, snippet});
+    };
+
+    // 1. Your snippets
+    QStringList snippets = SettingsHelper::getLanguageConfig(language).getSnippets();
+    snippets.sort(Qt::CaseInsensitive);
+    for (const auto &name : snippets)
+        consider(name, true);
+
+    // 2. Keywords and library names
+    if (language == "C++")
+        for (const auto &word : Util::cppCompletionWords())
+            consider(word, false);
+
+    // 3. Words already in this file
+    if (SettingsHelper::isCompletionWordsFromFile())
+    {
+        static const QRegularExpression wordRe(R"([A-Za-z_][A-Za-z0-9_]{2,})");
+        QStringList words;
+        auto it = wordRe.globalMatch(toPlainText());
+        while (it.hasNext())
+            words.push_back(it.next().captured());
+        words.removeDuplicates();
+        words.sort(Qt::CaseInsensitive);
+        for (const auto &word : words)
+            consider(word, false);
+    }
+
+    if (found.isEmpty())
+    {
+        hideCompletion();
+        return;
+    }
+
+    if (completionPopup == nullptr)
+    {
+        completionPopup = new QListWidget(this);
+        completionPopup->setFocusPolicy(Qt::NoFocus);
+        completionPopup->setSelectionMode(QAbstractItemView::SingleSelection);
+        completionPopup->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        completionPopup->setUniformItemSizes(true);
+        completionPopup->setStyleSheet(
+            "QListWidget { background: #232a31; color: #d8dee9; border: 1px solid #4f5b66; border-radius: 6px; "
+            "padding: 2px; outline: 0; }"
+            "QListWidget::item { padding: 3px 8px; border-radius: 4px; }"
+            "QListWidget::item:selected { background: #5fb4b4; color: #1b2128; }");
+        connect(completionPopup, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
+            applyCompletion(item);
+            setFocus();
+        });
+    }
+
+    completionPopup->clear();
+    const int limit = 50;
+    for (int i = 0; i < found.size() && i < limit; ++i)
+    {
+        const auto &c = found[i];
+        auto *item = new QListWidgetItem(c.snippet ? QString("%1    — snippet").arg(c.name) : c.name);
+        item->setData(Qt::UserRole, c.name);
+        item->setData(Qt::UserRole + 1, c.snippet);
+        if (c.snippet)
+        {
+            QFont f = font();
+            f.setBold(true);
+            item->setFont(f);
+            item->setToolTip(snippetNamed(c.name).left(600));
+        }
+        completionPopup->addItem(item);
+    }
+    completionPopup->setCurrentRow(0);
+
+    // Size and place it under the cursor (above it when there is no room)
+    QFont popupFont = font();
+    completionPopup->setFont(popupFont);
+    const QFontMetrics fm(popupFont);
+    int width = 160;
+    for (int i = 0; i < completionPopup->count(); ++i)
+        width = qMax(width, fm.horizontalAdvance(completionPopup->item(i)->text()) + 40);
+    width = qMin(width, qMax(200, viewport()->width() - 20));
+    const int rowHeight = qMax(completionPopup->sizeHintForRow(0), fm.height() + 6);
+    const int height = qMin(completionPopup->count(), 10) * rowHeight + 8;
+
+    const QRect cr = cursorRect();
+    QPoint pos = viewport()->mapTo(this, cr.bottomLeft() + QPoint(0, 4));
+    if (pos.y() + height > this->height())
+        pos = viewport()->mapTo(this, cr.topLeft() - QPoint(0, height + 4));
+    pos.setX(qMax(0, qMin(pos.x(), this->width() - width - 4)));
+    pos.setY(qMax(0, pos.y()));
+    completionPopup->setGeometry(QRect(pos, QSize(width, height)));
+    completionPopup->show();
+    completionPopup->raise();
+}
+
+bool CodeEditor::applyCompletion(QListWidgetItem *item)
+{
+    if (completionPopup == nullptr || !completionPopup->isVisible())
+        return false;
+    if (item == nullptr)
+        item = completionPopup->currentItem();
+    if (item == nullptr)
+        return false;
+
+    const QString name = item->data(Qt::UserRole).toString();
+    const bool snippet = item->data(Qt::UserRole + 1).toBool();
+    hideCompletion();
+
+    int start = 0;
+    wordBeforeCursor(&start);
+    auto cursor = textCursor();
+    cursor.beginEditBlock();
+    cursor.setPosition(start, QTextCursor::KeepAnchor);
+    cursor.removeSelectedText();
+    cursor.endEditBlock();
+    setTextCursor(cursor);
+
+    if (snippet)
+        insertSnippet(snippetNamed(name));
+    else
+        insertPlainText(name);
+    return true;
+}
+
+void CodeEditor::mousePressEvent(QMouseEvent *e)
+{
+    hideCompletion();
+    QPlainTextEdit::mousePressEvent(e);
+}
+
+void CodeEditor::keyPressEvent(QKeyEvent *e)
+{
+    const bool popupVisible = completionPopup != nullptr && completionPopup->isVisible();
+    if (popupVisible && e->modifiers() == Qt::NoModifier)
+    {
+        switch (e->key())
+        {
+        case Qt::Key_Tab:
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+            if (applyCompletion())
+                return;
+            break;
+        case Qt::Key_Escape:
+            hideCompletion();
+            return;
+        case Qt::Key_Down:
+            completionPopup->setCurrentRow((completionPopup->currentRow() + 1) % completionPopup->count());
+            return;
+        case Qt::Key_Up:
+            completionPopup->setCurrentRow((completionPopup->currentRow() - 1 + completionPopup->count()) %
+                                           completionPopup->count());
+            return;
+        case Qt::Key_PageDown:
+            completionPopup->setCurrentRow(qMin(completionPopup->count() - 1, completionPopup->currentRow() + 9));
+            return;
+        case Qt::Key_PageUp:
+            completionPopup->setCurrentRow(qMax(0, completionPopup->currentRow() - 9));
+            return;
+        default:
+            break;
+        }
+    }
+
+    // Like Sublime Text: a snippet name followed by Tab expands the snippet
+    if (!popupVisible && e->key() == Qt::Key_Tab && e->modifiers() == Qt::NoModifier && !textCursor().hasSelection() &&
+        SettingsHelper::isCompletionEnable())
+    {
+        int start = 0;
+        const QString word = wordBeforeCursor(&start);
+        const QString content = word.isEmpty() ? QString() : snippetNamed(word);
+        if (!content.isNull())
+        {
+            auto cursor = textCursor();
+            cursor.setPosition(start, QTextCursor::KeepAnchor);
+            cursor.removeSelectedText();
+            setTextCursor(cursor);
+            insertSnippet(content);
+            return;
+        }
+    }
+
+    // Ctrl+Space shows the list even for a short prefix
+    if (e->key() == Qt::Key_Space && (e->modifiers() & Qt::ControlModifier))
+    {
+        updateCompletion(true);
+        return;
+    }
+
+    keyPressEventImpl(e);
+
+    const QString typed = e->text();
+    const bool wordChar = typed.size() == 1 && (typed[0].isLetterOrNumber() || typed[0] == '_');
+    if (wordChar && (e->modifiers() & ~Qt::ShiftModifier & ~Qt::KeypadModifier) == Qt::NoModifier)
+        updateCompletion();
+    else if (e->key() == Qt::Key_Backspace && popupVisible)
+        updateCompletion();
+    else if (e->key() != Qt::Key_Shift && e->key() != Qt::Key_Control && e->key() != Qt::Key_Alt &&
+             e->key() != Qt::Key_Meta)
+        hideCompletion();
+}
+
 } // namespace Editor

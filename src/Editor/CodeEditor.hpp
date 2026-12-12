@@ -47,6 +47,9 @@
 #include <QPlainTextEdit>
 #include <utility>
 
+class QListWidget;
+class QListWidgetItem;
+
 namespace KSyntaxHighlighting
 {
 class SyntaxHighlighter;
@@ -142,6 +145,17 @@ class CodeEditor : public QPlainTextEdit
 
     void applySettings(const QString &lang);
 
+    /**
+     * @brief Inserts a snippet at the cursor: expands its placeholders ($0, ${1:x}, $(cursor)),
+     * keeps the current indentation and puts the cursor at $0 / $(cursor).
+     */
+    void insertSnippet(const QString &content);
+
+    /**
+     * @brief Replaces the whole text. A "$(cursor)" marker in it is removed and the cursor is put there.
+     */
+    void setPlainTextWithCursor(const QString &text);
+
   public slots:
     /**
      * @brief Slot, that indent the selected lines.
@@ -220,6 +234,10 @@ class CodeEditor : public QPlainTextEdit
      */
     void keyPressEvent(QKeyEvent *e) override;
 
+    void keyPressEventImpl(QKeyEvent *e);
+
+    void mousePressEvent(QMouseEvent *e) override;
+
     /**
      * @brief Method, that's called on focus loss
      * It's required for setting block cursor
@@ -264,6 +282,15 @@ class CodeEditor : public QPlainTextEdit
     void highlightCurrentLine();
 
   private:
+    // Completion popup (snippets, keywords and words of the file)
+    QString wordBeforeCursor(int *start = nullptr) const;
+    QString snippetNamed(const QString &name) const;
+    void updateCompletion(bool force = false);
+    void hideCompletion();
+    bool applyCompletion(QListWidgetItem *item = nullptr);
+
+    QListWidget *completionPopup = nullptr;
+
     /**
      * @brief Method for getting character under
      * cursor.

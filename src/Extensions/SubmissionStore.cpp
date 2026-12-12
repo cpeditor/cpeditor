@@ -16,6 +16,7 @@ namespace
 struct Entry
 {
     QString url, language, source;
+    bool autoSubmit = false;
     qint64 expiresAt;
     bool done;
 };
@@ -41,13 +42,14 @@ void dropExpired()
 }
 } // namespace
 
-QString SubmissionStore::add(const QString &url, const QString &language, const QString &source)
+QString SubmissionStore::add(const QString &url, const QString &language, const QString &source, bool autoSubmit)
 {
     dropExpired();
     QString token;
     for (int i = 0; i < 4; ++i)
         token += QString("%1").arg(QRandomGenerator::system()->generate(), 8, 16, QChar('0'));
-    entries().insert(token, {url, language, source, QDateTime::currentMSecsSinceEpoch() + LIFETIME_MS, false});
+    entries().insert(token,
+                     {url, language, source, autoSubmit, QDateTime::currentMSecsSinceEpoch() + LIFETIME_MS, false});
     return token;
 }
 
@@ -62,6 +64,7 @@ QByteArray SubmissionStore::job(const QString &token)
     obj["url"] = it->url;
     obj["language"] = it->language;
     obj["source"] = it->source;
+    obj["autoSubmit"] = it->autoSubmit;
     return QJsonDocument(obj).toJson(QJsonDocument::Compact);
 }
 

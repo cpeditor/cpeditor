@@ -157,7 +157,8 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
     bool handedOff = false;
     if (port > 0)
     {
-        const QString token = SubmissionStore::add(url, language, sourceCode);
+        const QString token =
+            SubmissionStore::add(url, language, sourceCode, SettingsHelper::isCompetitiveCompanionAutoClickSubmit());
         targetUrl += QString("%1cpeditor-submit=%2:%3").arg(targetUrl.contains('#') ? "&" : "#").arg(port).arg(token);
         handedOff = true;
     }

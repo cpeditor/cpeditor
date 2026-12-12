@@ -50,6 +50,7 @@
 #include <QTemporaryDir>
 #include <QTextBlock>
 #include <QTimer>
+#include <QUrl>
 
 #include "../ui/ui_mainwindow.h"
 #include "third_party/FakeVim/fakevim/fakevimhandler.h"
@@ -353,10 +354,71 @@ int MainWindow::getUntitledIndex() const
     return untitledIndex;
 }
 
+// A short name for a problem: "CF 1520A", "CC START123A", "AC abc300_a", "LC 1. Two Sum"...
+static QString shortProblemName(const QString &url, const QString &name)
+{
+    struct Rule
+    {
+        const char *pattern;
+        const char *format; // %1, %2 are the captured groups
+    };
+    static const Rule rules[] = {
+        {R"(codeforces\.com/(?:contest|gym)/(\d+)/problem/(\w+))", "CF %1%2"},
+        {R"(codeforces\.com/problemset/problem/(\d+)/(\w+))", "CF %1%2"},
+        {R"(codeforces\.com/problemsets/acmsguru/problem/\d+/(\d+))", "CF SGU %1"},
+        {R"(codechef\.com/(?:[^/?#]+/)*problems/([\w-]+))", "CC %1"},
+        {R"(atcoder\.jp/contests/[^/]+/tasks/(\w+))", "AC %1"},
+        {R"(cses\.fi/(?:problemset|alon)/task/(\d+))", "CSES %1"},
+        {R"(spoj\.com/problems/(\w+))", "SPOJ %1"},
+        {R"(acm\.timus\.ru/problem\.aspx\?.*num=(\d+))", "Timus %1"},
+        {R"(open\.kattis\.com/(?:contests/\w+/)?problems/([\w.]+))", "Kattis %1"},
+        {R"(judge\.yosupo\.jp/problem/(\w+))", "LibChk %1"},
+        {R"(lightoj\.com/problem/([\w-]+))", "LOJ %1"},
+        {R"(usaco\.org/index\.php\?page=viewproblem2&cpid=(\d+))", "USACO %1"},
+    };
+    for (const auto &rule : rules)
+    {
+        auto m = QRegularExpression(rule.pattern).match(url);
+        if (m.hasMatch())
+        {
+            QString out = rule.format;
+            for (int i = 1; i <= m.lastCapturedIndex(); ++i)
+                out = out.arg(m.captured(i));
+            return out;
+        }
+    }
+
+    static const QList<QPair<QString, QString>> named = {
+        {"leetcode.", "LC"},          {"geeksforgeeks.org", "GfG"}, {"hackerrank.com", "HR"}, {"hackerearth.com", "HE"},
+        {"lintcode.com", "LintCode"}, {"naukri.com", "Code360"},    {"maang.in", "Maang"},    {"csacademy.com", "CSA"},
+        {"toph.co", "Toph"},          {"dmoj.ca", "DMOJ"},          {"eolymp.com", "Eolymp"}, {"vjudge.net", "VJ"},
+    };
+    QString clean = name;
+    clean.remove(QRegularExpression(R"([\\/:*?"<>|])"));
+    clean = clean.trimmed();
+
+    // Last part of the URL, e.g. "two-sum"
+    auto parts = QUrl(url).path().split('/', Qt::SkipEmptyParts);
+    while (!parts.isEmpty() && (parts.last() == "description" || parts.last() == "problem" || parts.last() == "1"))
+        parts.removeLast();
+    const QString slug = parts.isEmpty() ? QString() : parts.last();
+
+    for (const auto &n : named)
+        if (url.contains(n.first))
+            return n.second + " " + (clean.isEmpty() ? slug : clean);
+    if (!clean.isEmpty())
+        return clean;
+
+    const QString host = QUrl(url).host().remove(QRegularExpression(R"(^www\.)")).section('.', 0, 0);
+    return slug.isEmpty() ? host : host + " " + slug;
+}
+
 QString MainWindow::getFileName() const
 {
     if (!isUntitled())
         return QFileInfo(filePath).fileName();
+    if (!problemURL.isEmpty() && SettingsHelper::isCompetitiveCompanionShortTabNames())
+        return shortProblemName(problemURL, problemName);
     if (!problemURL.isEmpty())
         return QRegularExpression(R"(.*/([^\?#].*?)/?$)").match(problemURL).captured(1);
     return tr("Untitled-%1").arg(untitledIndex);
@@ -389,6 +451,8 @@ QString MainWindow::getTabTitle(bool complete, bool star, int removeLength)
         tabTitle = getFileName();
     else if (!isUntitled())
         tabTitle = getFileName() + " - " + QFileInfo(filePath).path().remove(0, removeLength);
+    else if (SettingsHelper::isCompetitiveCompanionShortTabNames())
+        tabTitle = getFileName();
     else
         tabTitle = getFileName() + " - " + getProblemURL().remove(0, removeLength);
     if (star && isTextChanged())
@@ -608,10 +672,13 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
 
     if (isUntitled() && !isTextChanged())
     {
-        // LeetCode-style problems: the extension sends the whole starting file (helpers + starter code + main)
+        // LeetCode-style problems: the extension sends a ready file (starter code + main, "$(cursor)" marks the
+        // place to type). Other sites keep the normal template, unless that is turned off.
         const QString starterCode = data.doc["cpeditorCode"].toString();
-        if (!starterCode.isEmpty() && language == "C++")
-            editor->setPlainText(starterCode);
+        if (!starterCode.isEmpty() && language == "C++" && SettingsHelper::isCompetitiveCompanionLeetCodeStarterFile())
+            editor->setPlainTextWithCursor(starterCode);
+        else if (starterCode.isEmpty() && !SettingsHelper::isCompetitiveCompanionUseTemplateForOtherSites())
+            editor->setPlainText(QString());
 
         QString comments = SettingsHelper::getCompetitiveCompanionHeadComments().replace(
             "${time}",
@@ -677,6 +744,7 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
     for (auto const &testcase : data.testcases)
         testcases->addTestCase(testcase.input, testcase.output);
 
+    problemName = data.doc["name"].toString();
     setProblemURL(data.url);
 
     if (SettingsHelper::isCompetitiveCompanionSetTimeLimitForTab())

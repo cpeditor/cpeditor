@@ -37,6 +37,8 @@ class StyleManager
     static void setPalette(const QString &styleName);
 
     static QPalette darkFusionPalette();
+    static QPalette modernDarkPalette();
+    static QString modernDarkStyleSheet();
 
     static QPalette lightFusionPalette();
 

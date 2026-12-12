@@ -1,0 +1,139 @@
+{
+    "metadata": {
+        "name": "Mariana",
+        "revision": 1,
+        "license": "MIT",
+        "author": "CP Editor (colours after Sublime Text Mariana)"
+    },
+    "text-styles": {
+        "Normal": {
+            "text-color": "#d8dee9",
+            "selected-text-color": "#d8dee9"
+        },
+        "Keyword": {
+            "text-color": "#c695c6",
+            "italic": true
+        },
+        "ControlFlow": {
+            "text-color": "#c695c6"
+        },
+        "Function": {
+            "text-color": "#5fb4b4"
+        },
+        "Variable": {
+            "text-color": "#d8dee9"
+        },
+        "Operator": {
+            "text-color": "#f97b58"
+        },
+        "BuiltIn": {
+            "text-color": "#5fb4b4"
+        },
+        "Extension": {
+            "text-color": "#5fb4b4"
+        },
+        "Preprocessor": {
+            "text-color": "#c695c6"
+        },
+        "Attribute": {
+            "text-color": "#f9ae58"
+        },
+        "Char": {
+            "text-color": "#99c794"
+        },
+        "SpecialChar": {
+            "text-color": "#5fb4b4"
+        },
+        "String": {
+            "text-color": "#99c794"
+        },
+        "VerbatimString": {
+            "text-color": "#99c794"
+        },
+        "SpecialString": {
+            "text-color": "#99c794"
+        },
+        "Import": {
+            "text-color": "#99c794"
+        },
+        "DataType": {
+            "text-color": "#f9ae58",
+            "italic": true
+        },
+        "DecVal": {
+            "text-color": "#f9ae58"
+        },
+        "BaseN": {
+            "text-color": "#f9ae58"
+        },
+        "Float": {
+            "text-color": "#f9ae58"
+        },
+        "Constant": {
+            "text-color": "#ec5f66"
+        },
+        "Comment": {
+            "text-color": "#a6acb9",
+            "italic": true
+        },
+        "Documentation": {
+            "text-color": "#a6acb9"
+        },
+        "Annotation": {
+            "text-color": "#a6acb9"
+        },
+        "CommentVar": {
+            "text-color": "#a6acb9"
+        },
+        "RegionMarker": {
+            "text-color": "#a6acb9"
+        },
+        "Information": {
+            "text-color": "#5fb4b4"
+        },
+        "Warning": {
+            "text-color": "#f9ae58"
+        },
+        "Alert": {
+            "text-color": "#ec5f66",
+            "bold": true
+        },
+        "Others": {
+            "text-color": "#6699cc"
+        },
+        "Error": {
+            "text-color": "#ec5f66",
+            "underline": true
+        }
+    },
+    "editor-colors": {
+        "BackgroundColor": "#303841",
+        "CodeFolding": "#3b4550",
+        "BracketMatching": "#4f5b66",
+        "CurrentLine": "#343d46",
+        "IconBorder": "#303841",
+        "IndentationLine": "#4f5b66",
+        "LineNumbers": "#65737e",
+        "CurrentLineNumber": "#d8dee9",
+        "MarkBookmark": "#6699cc",
+        "MarkBreakpointActive": "#ec5f66",
+        "MarkBreakpointReached": "#f9ae58",
+        "MarkBreakpointDisabled": "#a6acb9",
+        "MarkExecution": "#99c794",
+        "MarkWarning": "#f9ae58",
+        "MarkError": "#ec5f66",
+        "ModifiedLines": "#f9ae58",
+        "SavedLines": "#99c794",
+        "SearchHighlight": "#5c6773",
+        "ReplaceHighlight": "#5c6773",
+        "Separator": "#4f5b66",
+        "SpellChecking": "#ec5f66",
+        "TabMarker": "#4f5b66",
+        "TemplateBackground": "#343d46",
+        "TemplatePlaceholder": "#4f5b66",
+        "TemplateFocusedPlaceholder": "#5c6773",
+        "TemplateReadOnlyPlaceholder": "#343d46",
+        "TextSelection": "#4f5b66",
+        "WordWrapMarker": "#4f5b66"
+    }
+}

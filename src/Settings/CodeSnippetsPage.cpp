@@ -19,7 +19,10 @@
 #include "Editor/CodeEditor.hpp"
 #include "Settings/DefaultPathManager.hpp"
 #include "Util/FileUtil.hpp"
+#include "Util/Snippets.hpp"
 #include "generated/SettingsHelper.hpp"
+#include <QDirIterator>
+#include <QFileDialog>
 #include <QInputDialog>
 #include <QLabel>
 #include <QListWidget>
@@ -72,6 +75,9 @@ CodeSnippetsPage::CodeSnippetsPage(QString language, QWidget *parent)
     loadSnippetsFromFilesAction = new QAction(tr("Load Snippets From Files"));
     connect(loadSnippetsFromFilesAction, &QAction::triggered, this, &CodeSnippetsPage::loadSnippetsFromFiles);
 
+    importSublimeFolderAction = new QAction(tr("Import Sublime Text Snippets Folder"));
+    connect(importSublimeFolderAction, &QAction::triggered, this, &CodeSnippetsPage::importSublimeSnippetFolder);
+
     extractSnippetsToFilesAction = new QAction(tr("Extract Snippets To Files"));
     connect(extractSnippetsToFilesAction, &QAction::triggered, this, &CodeSnippetsPage::extractSnippetsToFiles);
 
@@ -80,6 +86,7 @@ CodeSnippetsPage::CodeSnippetsPage(QString language, QWidget *parent)
     moreMenu = new QMenu();
     moreMenu->addAction(renameAction);
     moreMenu->addAction(loadSnippetsFromFilesAction);
+    moreMenu->addAction(importSublimeFolderAction);
     moreMenu->addAction(extractSnippetsToFilesAction);
 
     auto *moreButton = new QPushButton(tr("More"));
@@ -316,10 +323,16 @@ void CodeSnippetsPage::loadSnippetsFromFiles()
 {
     auto files =
         DefaultPathManager::getOpenFileNames("Extract And Load Snippets", this, tr("Load Snippets"),
-                                             Util::fileNameFilter(lang == "C++", lang == "Java", lang == "Python"));
+                                             Util::fileNameFilter(lang == "C++", lang == "Java", lang == "Python") +
+                                                 ";;" + tr("Sublime Text Snippets") + " (*.sublime-snippet)");
 
     for (auto const &file : files)
     {
+        if (file.endsWith(".sublime-snippet"))
+        {
+            importSublimeSnippetFile(file);
+            continue;
+        }
         auto content = Util::readFile(file, "CodeSnippetsPage::loadSnippetsFromFiles");
         if (content.isNull())
         {
@@ -335,6 +348,52 @@ void CodeSnippetsPage::loadSnippetsFromFiles()
         addSnippet(name);
         SettingsHelper::getLanguageConfig(lang).setSnippet(name, content);
     }
+}
+
+void CodeSnippetsPage::importSublimeSnippetFolder()
+{
+    const QString dir = QFileDialog::getExistingDirectory(this, tr("Import Sublime Text Snippets"));
+    if (dir.isEmpty())
+        return;
+
+    int imported = 0, failed = 0;
+    QDirIterator it(dir, {"*.sublime-snippet"}, QDir::Files, QDirIterator::Subdirectories);
+    while (it.hasNext())
+    {
+        if (importSublimeSnippetFile(it.next()))
+            ++imported;
+        else
+            ++failed;
+    }
+
+    QString message = tr("Imported %1 snippets. Type a snippet's name in the editor to use it.").arg(imported);
+    if (failed > 0)
+        message += "\n" + tr("%1 files could not be read.").arg(failed);
+    QMessageBox::information(this, tr("Import Snippets"), message);
+}
+
+bool CodeSnippetsPage::importSublimeSnippetFile(const QString &file)
+{
+    const QString xml = Util::readFile(file, "CodeSnippetsPage::importSublimeSnippetFile");
+    QString trigger, content;
+    if (xml.isNull() || !Util::parseSublimeSnippet(xml, &trigger, &content))
+        return false;
+
+    // The tab trigger is what you type; files without one use their file name
+    QString name = (trigger.isEmpty() ? QFileInfo(file).completeBaseName() : trigger).trimmed();
+    if (name.isEmpty())
+        return false;
+
+    if (!snippetItem.contains(name))
+        addSnippet(name);
+    SettingsHelper::getLanguageConfig(lang).setSnippet(name, content); // a re-import updates the snippet
+    if (currentItem != nullptr && currentItem->text() == name)
+    {
+        auto cursor = editor->textCursor();
+        cursor.select(QTextCursor::Document);
+        cursor.insertText(content);
+    }
+    return true;
 }
 
 void CodeSnippetsPage::extractSnippetsToFiles()

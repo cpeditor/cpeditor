@@ -327,10 +327,42 @@
   {
     "name": "Editor Theme",
     "type": "QString",
-    "default": "Default",
+    "default": "Mariana",
     "ui": "QComboBox",
     "param": "Editor::KSyntaxHighlightingRepository::themeNames()",
     "tip": "The syntax highlight theme of the code editor"
+  },
+  {
+      "name": "Completion/Enable",
+      "desc": "Show suggestions while typing",
+      "type": "bool",
+      "default": true,
+      "tip": "Show a list of your snippets, C++ keywords and words of the file while you type.\nTab or Enter inserts the selected one, Esc closes the list, Ctrl+Space opens it.\nTyping a snippet name and pressing Tab also inserts the snippet."
+  },
+  {
+      "name": "Completion/Minimum Prefix Length",
+      "desc": "Letters typed before suggestions appear",
+      "type": "int",
+      "default": 1,
+      "param": "QVariantList {1,5}",
+      "depends": [
+          {
+              "name": "Completion/Enable"
+          }
+      ],
+      "tip": "How many letters you type before the suggestion list appears."
+  },
+  {
+      "name": "Completion/Words From File",
+      "desc": "Suggest words from the current file",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Completion/Enable"
+          }
+      ],
+      "tip": "Also suggest names (variables, functions) already used in the file."
   },
   {
     "name": "Highlight Error Line",
@@ -585,6 +617,49 @@
     ],
     "noDoc": true,
     "tip": "Add a line saying \"Powered By CP Editor\" in the head comments.\nThis doesn't cost you anything, but helps more people to know CP Editor."
+  },
+  {
+      "name": "Competitive Companion/LeetCode Starter File",
+      "desc": "Open a ready file for LeetCode problems",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Competitive Companion/Enable"
+          }
+      ],
+      "tip": "For LeetCode problems in C++, open LeetCode's own class Solution with a main() made for that problem, and put the cursor inside your function.\nTurn off to use your normal C++ template."
+  },
+  {
+      "name": "Competitive Companion/Use Template For Other Sites",
+      "desc": "Use my C++ template for other sites",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Competitive Companion/Enable"
+          }
+      ],
+      "tip": "For Codeforces, CodeChef, AtCoder and other sites, start the new tab with your template.\nTurn off to start with an empty file."
+  },
+  {
+      "name": "Competitive Companion/Short Tab Names",
+      "desc": "Short tab names (CF 1520A, LC 1. Two Sum)",
+      "type": "bool",
+      "default": true,
+      "tip": "Name tabs of parsed problems with a short name instead of the end of the problem URL."
+  },
+  {
+      "name": "Competitive Companion/Auto Click Submit",
+      "desc": "Also click the site's Submit button",
+      "type": "bool",
+      "default": false,
+      "depends": [
+          {
+              "name": "Competitive Companion/Enable"
+          }
+      ],
+      "tip": "When you click Submit, the browser opens the problem and the extension pastes your code and picks the language.\nTurn this on to also click the site's Submit button for you."
   },
   {
     "name": "Hotkey/Format",
@@ -1017,7 +1092,7 @@
     "name": "UI Style",
     "type": "QString",
     "ui": "QComboBox",
-    "default": "default",
+    "default": "Modern Dark",
     "param": "Core::StyleManager::styleList()",
     "tip": "The style of the whole application."
   },

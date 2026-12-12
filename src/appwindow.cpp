@@ -1373,7 +1373,7 @@ void AppWindow::on_actionUseSnippets_triggered()
                 {
                     LOG_INFO("Found snippet and inserted");
                     QString content = SettingsHelper::getLanguageConfig(lang).getSnippet(matchedName);
-                    current->insertText(content);
+                    current->getEditor()->insertSnippet(content);
                 }
                 else
                 {

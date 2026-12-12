@@ -237,6 +237,7 @@ class MainWindow : public QMainWindow
 
     int untitledIndex;
     QString problemURL;
+    QString problemName; // from Competitive Companion, for short tab names
     QString filePath;
     QString savedText;
     QString cftoolPath;
