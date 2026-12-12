@@ -84,6 +84,6 @@ void PreferencesHomePage::addButton(const QString &page, const QString &text)
     if (!preferencesWindow->pathExists(page))
         LOG_DEV("Unknown path: " << page);
     auto *button = new QPushButton(text, this);
-    connect(button, &QPushButton::clicked, [this, page]() { emit requestPage(page); });
+    connect(button, &QPushButton::clicked, [this, page] { emit requestPage(page); });
     layout->addWidget(button);
 }

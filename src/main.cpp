@@ -124,15 +124,18 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(programName + " [-d/--depth <depth>] [options] [<path1> [<path2> [...]]]\n" +
                                      programName +
                                      " [-c/--contest] [options] <number of problems> <contest directory>");
-    parser.addOptions(
-        {{{"d", "depth"}, "Maximum depth when opening files in directories. No limit if not specified.", "depth", "-1"},
-         {{"c", "contest"}, "Open a contest. i.e. Open files named A, B, ..., Z in a given directory."},
-         {"cpp", "Open C++ files in given directories. / Use C++ for open contests."},
-         {"java", "Open Java files in given directories. / Use Java for open contests."},
-         {"python", "Open Python files in given directories. / Use Python for open contests."},
-         {"verbose", "Dump all logs to stderr of the application. (use only for debug purpose)"},
-         {"no-restore-session",
-          "Do not load hot exit in this session. You won't be able to load the last session again."}});
+    parser.addOptions({
+        {{"d", "depth"}, "Maximum depth when opening files in directories. No limit if not specified.", "depth", "-1"},
+        {{"c", "contest"}, "Open a contest. i.e. Open files named A, B, ..., Z in a given directory."},
+        {"cpp", "Open C++ files in given directories. / Use C++ for open contests."},
+        {"java", "Open Java files in given directories. / Use Java for open contests."},
+        {"python", "Open Python files in given directories. / Use Python for open contests."},
+        {"verbose", "Dump all logs to stderr of the application. (use only for debug purpose)"},
+        {
+            "no-restore-session",
+            "Do not load hot exit in this session. You won't be able to load the last session again.",
+        },
+    });
     parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
     parser.setSingleDashWordOptionMode(QCommandLineParser::ParseAsLongOptions);
     parser.process(app);

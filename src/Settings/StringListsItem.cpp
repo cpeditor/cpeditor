@@ -51,7 +51,7 @@ StringListsItem::StringListsItem(const QVariantList &cols, QWidget *parent) : QW
     add->setText(tr("Add"));
     add->setShortcut({"Ctrl+N"});
     add->setToolTip(tr("Insert a row (Ctrl+N)"));
-    connect(add, &QPushButton::clicked, [&]() {
+    connect(add, &QPushButton::clicked, [&] {
         int cols = table->columnCount();
         int rows = table->rowCount();
         auto items = table->selectedItems();
@@ -68,7 +68,7 @@ StringListsItem::StringListsItem(const QVariantList &cols, QWidget *parent) : QW
     del->setText(tr("Remove"));
     del->setShortcut({"Ctrl+W"});
     del->setToolTip(tr("Delete the current row (Ctrl+W)"));
-    connect(del, &QPushButton::clicked, [&]() {
+    connect(del, &QPushButton::clicked, [&] {
         auto items = table->selectedItems();
         if (!items.empty())
         {
@@ -87,7 +87,7 @@ StringListsItem::StringListsItem(const QVariantList &cols, QWidget *parent) : QW
     moveUp->setText(tr("Move Up"));
     moveUp->setShortcut({"Ctrl+Shift+Up"});
     moveUp->setToolTip(tr("Move the current row up (Ctrl+Shift+Up)"));
-    connect(moveUp, &QPushButton::clicked, [&]() {
+    connect(moveUp, &QPushButton::clicked, [&] {
         int cols = table->columnCount();
         auto items = table->selectedItems();
         if (!items.empty())
@@ -110,7 +110,7 @@ StringListsItem::StringListsItem(const QVariantList &cols, QWidget *parent) : QW
     moveDown->setText(tr("Move Down"));
     moveDown->setShortcut({"Ctrl+Shift+Down"});
     moveDown->setToolTip(tr("Move the current row down (Ctrl+Shift+Down)"));
-    connect(moveDown, &QPushButton::clicked, [&]() {
+    connect(moveDown, &QPushButton::clicked, [&] {
         int cols = table->columnCount();
         int rows = table->rowCount();
         auto items = table->selectedItems();

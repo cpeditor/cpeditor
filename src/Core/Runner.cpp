@@ -139,10 +139,13 @@ void Runner::runDetached(const QString &tmpFilePath, const QString &sourceFilePa
     LOG_INFO("Using: " << terminal << " on UNIX");
     auto quotedCommand = getCommand(tmpFilePath, sourceFilePath, lang, runCommand, args);
     auto execArgs = QProcess::splitCommand(SettingsHelper::getDetachedRunTerminalArguments()) +
-                    QStringList{"/bin/bash", "-c",
-                                QStringLiteral("%1 ; echo \"\n%2\" ; read -n 1")
-                                    .arg(quotedCommand)
-                                    .arg(tr("Program finished with exit code %1\nPress any key to exit").arg("$?"))};
+                    QStringList{
+                        "/bin/bash",
+                        "-c",
+                        QStringLiteral("%1 ; echo \"\n%2\" ; read -n 1")
+                            .arg(quotedCommand)
+                            .arg(tr("Program finished with exit code %1\nPress any key to exit").arg("$?")),
+                    };
     runProcess->start(terminal, execArgs);
 #else
     emit failedToStartRun(runnerIndex, tr("Detached execution is not supported on your platform"));

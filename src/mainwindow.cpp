@@ -1075,7 +1075,7 @@ void MainWindow::loadFile(const QString &loadPath)
         if (!templatePath.isEmpty() && f.open(QIODevice::ReadOnly | QIODevice::Text))
         {
             isTemplate = true;
-            path = templatePath;
+            path = std::move(templatePath);
         }
         else
         {
@@ -1371,7 +1371,7 @@ void MainWindow::onFileWatcherChanged(const QString &path)
 
         if (fileText == currentText)
         {
-            savedText = fileText;
+            savedText = std::move(fileText);
             return;
         }
 

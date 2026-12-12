@@ -73,7 +73,7 @@ StressTesting::StressTesting(QWidget *parent)
     generatorLayout->addWidget(generatorLable);
 
     generatorPath = new PathItem(PathItem::AnyFile, widget);
-    connect(generatorPath, &PathItem::pathChanged, this, [this]() { generatorSelection->setCurrentIndex(0); });
+    connect(generatorPath, &PathItem::pathChanged, this, [this] { generatorSelection->setCurrentIndex(0); });
     generatorLayout->addWidget(generatorPath);
 
     generatorSelection = new QComboBox(widget);
@@ -104,7 +104,7 @@ StressTesting::StressTesting(QWidget *parent)
     stdLayout->addWidget(stdLabel);
 
     stdPath = new PathItem(PathItem::AnyFile, widget);
-    connect(stdPath, &PathItem::pathChanged, this, [this]() { stdSelection->setCurrentIndex(0); });
+    connect(stdPath, &PathItem::pathChanged, this, [this] { stdSelection->setCurrentIndex(0); });
     stdLayout->addWidget(stdPath);
 
     stdSelection = new QComboBox(widget);
@@ -417,12 +417,12 @@ void StressTesting::start()
         return QString();
     };
 
-    auto compilationStartedHandler = [this, compilerName]() {
+    auto compilationStartedHandler = [this, compilerName] {
         auto *comp = qobject_cast<Core::Compiler *>(sender());
         log->info(tr("Compiler"), tr("%1 compilation has started").arg(compilerName(comp)));
     };
 
-    auto compilationFinishedHandler = [this, compilerName]() {
+    auto compilationFinishedHandler = [this, compilerName] {
         auto *comp = qobject_cast<Core::Compiler *>(sender());
         log->info(tr("Compiler"), tr("%1 compilation has finished").arg(compilerName(comp)));
         if (--pendingCompilationCount == 0)
@@ -445,7 +445,7 @@ void StressTesting::start()
         emit compilationFailed(reason);
     };
 
-    auto compilationKilledHandler = [this, compilerName]() {
+    auto compilationKilledHandler = [this, compilerName] {
         auto *comp = qobject_cast<Core::Compiler *>(sender());
         log->error(tr("Compiler"), tr("%1 compilation killed").arg(compilerName(comp)));
         stop();

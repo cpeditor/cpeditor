@@ -309,14 +309,13 @@ void TestCase::onToLongForHtml()
 
 bool TestCase::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == diffViewer && diffViewer && !diffViewer->parent())
+    if ((watched == diffViewer && diffViewer && !diffViewer->parent()) &&
+        (event->type() == QEvent::Hide || event->type() == QEvent::Close))
+
     {
-        if (event->type() == QEvent::Hide || event->type() == QEvent::Close)
+        if (auto *host = window())
         {
-            if (auto *host = window())
-            {
-                Util::showWidgetOnTop(host);
-            }
+            Util::showWidgetOnTop(host);
         }
     }
 

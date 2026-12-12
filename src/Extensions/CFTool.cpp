@@ -181,8 +181,9 @@ static QString stripDebugLines(const QString &code)
 
 static bool isFunctionStyleJudge(const QString &url)
 {
-    static const QStringList hosts = {"leetcode.com", "leetcode.cn",        "geeksforgeeks.org",
-                                      "lintcode.com", "naukri.com/code360", "techiedelight.com"};
+    static const QStringList hosts = {
+        "leetcode.com", "leetcode.cn", "geeksforgeeks.org", "lintcode.com", "naukri.com/code360", "techiedelight.com",
+    };
     return std::any_of(hosts.begin(), hosts.end(), [&url](const QString &h) { return url.contains(h); });
 }
 

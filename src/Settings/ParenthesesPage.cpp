@@ -76,8 +76,13 @@ ParenthesisWidget::ParenthesisWidget(QString language, QChar leftParenthesis, QC
 
 QVariantList ParenthesisWidget::toList() const
 {
-    return {left, right, autoCompleteCheckBox->checkState(), autoRemoveCheckBox->checkState(),
-            tabJumpOutCheckBox->checkState()};
+    return {
+        left,
+        right,
+        autoCompleteCheckBox->checkState(),
+        autoRemoveCheckBox->checkState(),
+        tabJumpOutCheckBox->checkState(),
+    };
 }
 
 QString ParenthesisWidget::parenthesis() const

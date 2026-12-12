@@ -42,8 +42,10 @@ QStringList ClangFormatter::arguments() const
 
 QStringList ClangFormatter::rangeArgs() const
 {
-    return {QString("--offset=%1").arg(qMin(cursorPos(), anchorPos())),
-            QString("--length=%1").arg(qAbs(cursorPos() - anchorPos()))};
+    return {
+        QString("--offset=%1").arg(qMin(cursorPos(), anchorPos())),
+        QString("--length=%1").arg(qAbs(cursorPos() - anchorPos())),
+    };
 }
 
 QString ClangFormatter::styleFileName() const

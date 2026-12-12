@@ -174,7 +174,7 @@ TestCases::TestCases(MessageLogger *logger, QWidget *parent) : QWidget(parent), 
     moreMenu->addAction(tr("Invert"), [this] {
         LOG_INFO("Invert");
         for (auto *t : testcases)
-            t->setChecked(t->isChecked() ^ 1);
+            t->setChecked(t->isChecked() ^ 1); // NOLINT(bugprone-signed-bitwise)
     });
 
     moreMenu->addAction(tr("Delete All"), [this] {
@@ -253,11 +253,16 @@ TestCases::TestCases(MessageLogger *logger, QWidget *parent) : QWidget(parent), 
     addCheckerButton->setSizePolicy({QSizePolicy::Maximum, QSizePolicy::Fixed});
     checkerComboBox->setMinimumWidth(100);
 
-    checkerComboBox->addItems({tr("Ignore trailing spaces"), tr("Strictly the same"), tr("ncmp - Compare int64s"),
-                               tr("rcmp4 - Compare doubles, max error 1e-4"),
-                               tr("rcmp6 - Compare doubles, max error 1e-6"),
-                               tr("rcmp9 - Compare doubles, max error 1e-9"), tr("wcmp - Compare tokens"),
-                               tr("nyesno - Compare YES/NOs, case insensitive")});
+    checkerComboBox->addItems({
+        tr("Ignore trailing spaces"),
+        tr("Strictly the same"),
+        tr("ncmp - Compare int64s"),
+        tr("rcmp4 - Compare doubles, max error 1e-4"),
+        tr("rcmp6 - Compare doubles, max error 1e-6"),
+        tr("rcmp9 - Compare doubles, max error 1e-9"),
+        tr("wcmp - Compare tokens"),
+        tr("nyesno - Compare YES/NOs, case insensitive"),
+    });
     checkerComboBox->setCurrentIndex(0);
 
     connect(checkerComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &TestCases::checkerChanged);

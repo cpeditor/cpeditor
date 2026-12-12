@@ -66,14 +66,14 @@ SignalHandler::SignalHandler(int mask) : _mask(mask)
 
     for (int i = 0; i < numSignals; i++)
     {
-        int logical = 0x1 << i;
-        if (_mask & logical)
+        int logical = 0x1 << i; // NOLINT(bugprone-signed-bitwise)
+        if (_mask & logical)    // NOLINT(bugprone-signed-bitwise)
         {
 #ifdef _WIN32
             g_registry.insert(logical);
 #else
             if (::socketpair(AF_UNIX, SOCK_STREAM, 0, socketFd[logical]) != 0)
-                qFatal("Failed to create signal socket");
+                qFatal("Failed to create signal socket"); // NOLINT(cppcoreguidelines-pro-type-vararg)
             auto *sn = new QSocketNotifier(socketFd[logical][1], QSocketNotifier::Read, this);
             connect(sn, &QSocketNotifier::activated, this, [sn, logical, this] {
                 sn->setEnabled(false);
@@ -87,7 +87,7 @@ SignalHandler::SignalHandler(int mask) : _mask(mask)
             sigemptyset(&sa.sa_mask);
             sa.sa_flags = SA_RESTART;
             if (::sigaction(POSIX_logicalToPhysical(logical), &sa, nullptr) != 0)
-                qFatal("Failed to register signal handler");
+                qFatal("Failed to register signal handler"); // NOLINT(cppcoreguidelines-pro-type-vararg)
 #endif //_WIN32
         }
     }
@@ -100,8 +100,8 @@ SignalHandler::~SignalHandler()
 #else
     for (int i = 0; i < numSignals; i++)
     {
-        int logical = 0x1 << i;
-        if (_mask & logical)
+        int logical = 0x1 << i; // NOLINT(bugprone-signed-bitwise)
+        if (_mask & logical)    // NOLINT(bugprone-signed-bitwise)
         {
             signal(POSIX_logicalToPhysical(logical), SIG_DFL);
         }

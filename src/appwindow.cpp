@@ -830,13 +830,10 @@ void AppWindow::on_actionExportSession_triggered()
     auto path =
         DefaultPathManager::getSaveFileName("Export And Load Session", this, tr("Export current session to a file"),
                                             tr("CP Editor Session File") + " (*.json)");
-    if (!path.isEmpty())
+    if ((!path.isEmpty()) && (!Util::saveFile(path, sessionManager->currentSessionText(), "Export Session")))
+
     {
-        if (!Util::saveFile(path, sessionManager->currentSessionText(), "Export Session"))
-        {
-            QMessageBox::warning(this, tr("Export Session"),
-                                 tr("Failed to export the current session to [%1]").arg(path));
-        }
+        QMessageBox::warning(this, tr("Export Session"), tr("Failed to export the current session to [%1]").arg(path));
     }
 }
 

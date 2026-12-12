@@ -48,7 +48,7 @@
 #include <QTextDocument>
 #include <utility>
 
-Q_DECLARE_METATYPE(QTextBlock)
+Q_DECLARE_METATYPE(QTextBlock) // NOLINT(cppcoreguidelines-use-enum-class,performance-enum-size)
 
 namespace KSH = KSyntaxHighlighting;
 

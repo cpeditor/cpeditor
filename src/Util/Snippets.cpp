@@ -187,7 +187,7 @@ bool parseSublimeSnippet(const QString &xml, QString *trigger, QString *content)
     while (body.endsWith('\n') || body.endsWith('\r') || body.endsWith(' ') || body.endsWith('\t'))
         body.chop(1);
 
-    *content = body;
+    *content = std::move(body);
     auto t = tab.match(xml);
     *trigger = t.hasMatch() ? unescapeXml(t.captured(1)) : QString();
     return true;
@@ -246,15 +246,20 @@ const QStringList &cppCompletionWords()
 QList<QPair<QString, QString>> defaultCppSnippets()
 {
     return {
-        {"dfsgraph", R"__(vector<bool> vis(${1:n} + 1, false);
+        {
+            "dfsgraph",
+            R"__(vector<bool> vis(${1:n} + 1, false);
 function<void(int)> dfs = [&](int u) {
     vis[u] = true;
     for (int v : adj[u])
         if (!vis[v]) dfs(v);
 };
 dfs(${2:1});
-$0)__"},
-        {"dijkstra", R"__(vector<long long> dist(${1:n} + 1, LLONG_MAX);
+$0)__",
+        },
+        {
+            "dijkstra",
+            R"__(vector<long long> dist(${1:n} + 1, LLONG_MAX);
 priority_queue<pair<long long, int>, vector<pair<long long, int>>, greater<>> pq;
 dist[${2:1}] = 0;
 pq.push({0, ${2:1}});
@@ -269,15 +274,21 @@ while (!pq.empty()) {
         }
     }
 }
-$0)__"},
-        {"sieve", R"__(const int MAXN = ${1:1000000};
+$0)__",
+        },
+        {
+            "sieve",
+            R"__(const int MAXN = ${1:1000000};
 vector<bool> isPrime(MAXN + 1, true);
 isPrime[0] = isPrime[1] = false;
 for (int i = 2; 1LL * i * i <= MAXN; i++)
     if (isPrime[i])
         for (int j = i * i; j <= MAXN; j += i) isPrime[j] = false;
-$0)__"},
-        {"ncrmod", R"__(const int MAXF = ${1:200005};
+$0)__",
+        },
+        {
+            "ncrmod",
+            R"__(const int MAXF = ${1:200005};
 const long long MODF = 1e9 + 7;
 vector<long long> fact(MAXF), inv(MAXF);
 long long pw(long long a, long long b) {
@@ -296,8 +307,11 @@ long long nCr(int n, int r) {
     if (r < 0 || r > n) return 0;
     return fact[n] * inv[r] % MODF * inv[n - r] % MODF;
 }
-$0)__"},
-        {"twopointers", R"__(int l = 0;
+$0)__",
+        },
+        {
+            "twopointers",
+            R"__(int l = 0;
 for (int r = 0; r < ${1:n}; r++) {
     // add a[r]
     while (${2:l <= r && bad}) {
@@ -305,88 +319,148 @@ for (int r = 0; r < ${1:n}; r++) {
         l++;
     }
     $0
-})__"},
-        {"readpairs", R"__(vector<pair<int, int>> ${1:p}(${2:n});
+})__",
+        },
+        {
+            "readpairs",
+            R"__(vector<pair<int, int>> ${1:p}(${2:n});
 for (auto &[x, y] : ${1:p}) cin >> x >> y;
-$0)__"},
-        {"testcases", R"__(int t;
+$0)__",
+        },
+        {
+            "testcases",
+            R"__(int t;
 cin >> t;
 while (t--) {
     $0
-})__"},
-        {"readn", R"__(int n;
+})__",
+        },
+        {
+            "readn",
+            R"__(int n;
 cin >> n;
-$0)__"},
-        {"readnm", R"__(int n, m;
+$0)__",
+        },
+        {
+            "readnm",
+            R"__(int n, m;
 cin >> n >> m;
-$0)__"},
-        {"readnk", R"__(int n, k;
+$0)__",
+        },
+        {
+            "readnk",
+            R"__(int n, k;
 cin >> n >> k;
-$0)__"},
-        {"readab", R"__(int a, b;
+$0)__",
+        },
+        {
+            "readab",
+            R"__(int a, b;
 cin >> a >> b;
-$0)__"},
-        {"readarray", R"__(int n;
+$0)__",
+        },
+        {
+            "readarray",
+            R"__(int n;
 cin >> n;
 vector<int> a(n);
 for (auto &x : a) cin >> x;
-$0)__"},
-        {"readvector", R"__(vector<int> ${1:a}(${2:n});
+$0)__",
+        },
+        {
+            "readvector",
+            R"__(vector<int> ${1:a}(${2:n});
 for (auto &x : ${1:a}) cin >> x;
-$0)__"},
-        {"readmatrix", R"__(int n, m;
+$0)__",
+        },
+        {
+            "readmatrix",
+            R"__(int n, m;
 cin >> n >> m;
 vector<vector<int>> a(n, vector<int>(m));
 for (auto &row : a) for (auto &x : row) cin >> x;
-$0)__"},
-        {"readstring", R"__(string s;
+$0)__",
+        },
+        {
+            "readstring",
+            R"__(string s;
 cin >> s;
-$0)__"},
-        {"readline", R"__(string s;
+$0)__",
+        },
+        {
+            "readline",
+            R"__(string s;
 getline(cin >> ws, s);
-$0)__"},
-        {"readgrid", R"__(int n, m;
+$0)__",
+        },
+        {
+            "readgrid",
+            R"__(int n, m;
 cin >> n >> m;
 vector<string> g(n);
 for (auto &row : g) cin >> row;
-$0)__"},
-        {"readgraph", R"__(vector<vector<int>> adj(n + 1);
+$0)__",
+        },
+        {
+            "readgraph",
+            R"__(vector<vector<int>> adj(n + 1);
 for (int i = 0; i < m; i++) {
     int u, v;
     cin >> u >> v;
     adj[u].push_back(v);
     adj[v].push_back(u);
 }
-$0)__"},
-        {"readtree", R"__(vector<vector<int>> adj(n + 1);
+$0)__",
+        },
+        {
+            "readtree",
+            R"__(vector<vector<int>> adj(n + 1);
 for (int i = 0; i < n - 1; i++) {
     int u, v;
     cin >> u >> v;
     adj[u].push_back(v);
     adj[v].push_back(u);
 }
-$0)__"},
-        {"printarray", R"__(for (auto &x : ${1:a}) cout << x << ' ';
+$0)__",
+        },
+        {
+            "printarray",
+            R"__(for (auto &x : ${1:a}) cout << x << ' ';
 cout << '\n';
-$0)__"},
+$0)__",
+        },
         {"yesno", R"__(cout << (${1:ok} ? "YES" : "NO") << '\n';$0)__"},
-        {"forloop", R"__(for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {
+        {
+            "forloop",
+            R"__(for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {
     $0
-})__"},
-        {"forreverse", R"__(for (int ${1:i} = ${2:n} - 1; ${1:i} >= 0; ${1:i}--) {
+})__",
+        },
+        {
+            "forreverse",
+            R"__(for (int ${1:i} = ${2:n} - 1; ${1:i} >= 0; ${1:i}--) {
     $0
-})__"},
-        {"prefixsum", R"__(vector<long long> pre(${1:n} + 1, 0);
+})__",
+        },
+        {
+            "prefixsum",
+            R"__(vector<long long> pre(${1:n} + 1, 0);
 for (int i = 0; i < ${1:n}; i++) pre[i + 1] = pre[i] + ${2:a}[i];
-$0)__"},
-        {"binarysearch", R"__(long long lo = ${1:0}, hi = ${2:1e18};
+$0)__",
+        },
+        {
+            "binarysearch",
+            R"__(long long lo = ${1:0}, hi = ${2:1e18};
 while (lo < hi) {
     long long mid = lo + (hi - lo) / 2;
     if (${3:check}(mid)) hi = mid;
     else lo = mid + 1;
 }
-$0)__"},
-        {"fastpower", R"__(long long binpow(long long a, long long b, long long mod = 1e9 + 7) {
+$0)__",
+        },
+        {
+            "fastpower",
+            R"__(long long binpow(long long a, long long b, long long mod = 1e9 + 7) {
     long long r = 1;
     a %= mod;
     while (b > 0) {
@@ -396,9 +470,12 @@ $0)__"},
     }
     return r;
 }
-$0)__"},
+$0)__",
+        },
         {"sortall", R"__(sort(${1:a}.begin(), ${1:a}.end());$0)__"},
-        {"unionfind", R"__(struct DSU {
+        {
+            "unionfind",
+            R"__(struct DSU {
     vector<int> p, sz;
     DSU(int n) : p(n), sz(n, 1) { iota(p.begin(), p.end(), 0); }
     int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }
@@ -411,8 +488,11 @@ $0)__"},
         return true;
     }
 };
-$0)__"},
-        {"bfsgraph", R"__(vector<int> dist(${1:n} + 1, -1);
+$0)__",
+        },
+        {
+            "bfsgraph",
+            R"__(vector<int> dist(${1:n} + 1, -1);
 queue<int> q;
 q.push(${2:1});
 dist[${2:1}] = 0;
@@ -426,7 +506,8 @@ while (!q.empty()) {
         }
     }
 }
-$0)__"},
+$0)__",
+        },
     };
 }
 } // namespace Util
