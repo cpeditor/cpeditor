@@ -750,9 +750,8 @@ void CodeEditor::highlightParentheses()
             position += direction;
 
             auto activeStyle = highlighter->getFormat(position).textStyle();
-            if (needSame(activeStyle) || needSame(counterStyle))
-                if (activeStyle != counterStyle)
-                    continue;
+            if ((needSame(activeStyle) || needSame(counterStyle)) && activeStyle != counterStyle)
+                continue;
 
             auto character = document()->characterAt(position);
             // Checking symbol under position
@@ -1208,7 +1207,7 @@ void CodeEditor::highlightSquiggle(const SquiggleInformation &info)
         color.setAlpha(int(color.alpha() * 0.2));
         newlinefmt.format.setBackground(color);
         newlinefmt.format.setProperty(QTextFormat::FullWidthSelection, true);
-        newlinefmt.cursor = cursor;
+        newlinefmt.cursor = std::move(cursor);
         newlinefmt.cursor.clearSelection();
         squigglesLineExtraSelections.push_back(newlinefmt);
     }
