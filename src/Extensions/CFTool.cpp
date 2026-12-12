@@ -6,6 +6,7 @@
  */
 
 #include "Extensions/CFTool.hpp"
+#include "Extensions/SubmissionStore.hpp"
 #include "Core/EventLogger.hpp"
 #include "Core/MessageLogger.hpp"
 #include "generated/SettingsHelper.hpp"
@@ -28,20 +29,20 @@ CFTool::CFTool(const QString &path, MessageLogger *logger) : CFToolPath(path)
 
 CFTool::~CFTool() = default;
 
-void CFTool::submit(const QString &filePath, const QString &url)
+void CFTool::submit(const QString &filePath, const QString &url, const QString &language)
 {
-    LOG_INFO(INFO_OF(filePath) << INFO_OF(url));
+    LOG_INFO(INFO_OF(filePath) << INFO_OF(url) << INFO_OF(language));
 
     if (!parseCfUrl(url, problemContestId, problemCode))
     {
-        log->error(tr("CF Tool"), tr("Failed to parse the Codeforces problem URL: %1").arg(url));
-        return;
+        problemContestId.clear();
+        problemCode = QUrl(url).host();
     }
 
     QFile file(filePath);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
     {
-        log->error(tr("CF Tool"), tr("Failed to read source file: %1").arg(filePath));
+        log->error(tr("Submit"), tr("Failed to read source file: %1").arg(filePath));
         return;
     }
 
@@ -51,36 +52,50 @@ void CFTool::submit(const QString &filePath, const QString &url)
 
     if (sourceCode.trimmed().isEmpty())
     {
-        log->error(tr("CF Tool"), tr("Source code is empty!"));
+        log->error(tr("Submit"), tr("Source code is empty!"));
         return;
     }
 
-    // Copy the complete source to the clipboard before opening Codeforces.
+    // Always keep the code on the clipboard, in case the extension is missing or the site changes
     QGuiApplication::clipboard()->setText(sourceCode);
 
-    const QString targetUrl = buildSubmitUrl(url);
+    QString targetUrl = url.contains("codeforces.com") ? buildSubmitUrl(url) : url;
     if (targetUrl.isEmpty())
+        targetUrl = url;
+
+    // Hand the code to the Competitive Companion extension: it reads the token from the address,
+    // fetches the code from CP Editor's companion port, fills in the form and clicks Submit
+    const int port = SettingsHelper::getCompetitiveCompanionConnectionPort();
+    bool handedOff = false;
+    if (port > 0)
     {
-        log->error(tr("CF Tool"), tr("Could not construct the Codeforces submission URL."));
-        return;
+        const QString token = SubmissionStore::add(url, language, sourceCode);
+        targetUrl += QString("%1cpeditor-submit=%2:%3").arg(targetUrl.contains('#') ? "&" : "#").arg(port).arg(token);
+        handedOff = true;
     }
 
-    log->info(tr("CF Tool"), tr("Source copied to clipboard (%1 chars)").arg(sourceCode.length()));
-    log->info(tr("CF Tool"), tr("Opening the Codeforces submission page..."));
+    log->info(tr("Submit"), tr("Source copied to clipboard (%1 chars)").arg(sourceCode.length()));
 
     if (!QDesktopServices::openUrl(QUrl(targetUrl)))
     {
-        log->error(tr("CF Tool"), tr("Failed to open the Codeforces submission page in the browser."));
+        log->error(tr("Submit"), tr("Failed to open the submission page in the browser."));
         showToastMessage(tr("Failed to open browser"));
         return;
     }
 
-    // Important: do not automate Chrome. Codeforces anti-bot protections can
-    // block scripted interaction. The user only needs to paste and press Submit.
-    log->info(tr("CF Tool"),
-              tr("Submission page opened for Problem %1. Paste with Ctrl+V/Cmd+V and click Submit.")
-                  .arg(problemCode));
-    showToastMessage(tr("Code copied — paste and click Submit"));
+    if (handedOff)
+    {
+        log->info(tr("Submit"), tr("Opened %1. The Competitive Companion extension will paste your code and click Submit. "
+                                   "If it doesn't, paste with Ctrl+V/Cmd+V and click Submit.")
+                                    .arg(QUrl(url).host()));
+        showToastMessage(tr("Submitting in the browser"));
+    }
+    else
+    {
+        log->info(tr("Submit"), tr("Submission page opened. Paste with Ctrl+V/Cmd+V and click Submit. "
+                                   "(Turn on the Competitive Companion port to let the extension submit for you.)"));
+        showToastMessage(tr("Code copied — paste and click Submit"));
+    }
 }
 
 QString CFTool::buildSubmitUrl(const QString &url)

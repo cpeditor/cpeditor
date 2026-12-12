@@ -200,6 +200,7 @@ add_executable(cpeditor
     src/Extensions/CodeFormatter.cpp
     src/Extensions/CodeFormatter.hpp
     src/Extensions/CompanionServer.cpp
+    src/Extensions/SubmissionStore.cpp
     src/Extensions/CompanionServer.hpp
     src/Extensions/LanguageServer.cpp
     src/Extensions/LanguageServer.hpp
