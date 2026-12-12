@@ -313,11 +313,11 @@ void MainWindow::setCFToolUI()
         ui->compileAndRunButtons->addWidget(submitToCodeforces);
         connect(submitToCodeforces, &QPushButton::clicked, this, [this] {
             emit confirmTriggered(this);
-            auto response = QMessageBox::warning(
-                this, tr("Sure to submit"),
-                tr("Are you sure you want to submit this solution?\n\n URL: %1\n Language: %2")
-                    .arg(problemURL, language),
-                QMessageBox::Yes | QMessageBox::No);
+            auto response =
+                QMessageBox::warning(this, tr("Sure to submit"),
+                                     tr("Are you sure you want to submit this solution?\n\n URL: %1\n Language: %2")
+                                         .arg(problemURL, language),
+                                     QMessageBox::Yes | QMessageBox::No);
 
             if (response == QMessageBox::Yes)
             {

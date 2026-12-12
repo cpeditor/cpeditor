@@ -6,9 +6,9 @@
  */
 
 #include "Extensions/CFTool.hpp"
-#include "Extensions/SubmissionStore.hpp"
 #include "Core/EventLogger.hpp"
 #include "Core/MessageLogger.hpp"
+#include "Extensions/SubmissionStore.hpp"
 #include "generated/SettingsHelper.hpp"
 #include <QClipboard>
 #include <QDesktopServices>
@@ -85,9 +85,10 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
 
     if (handedOff)
     {
-        log->info(tr("Submit"), tr("Opened %1. The Competitive Companion extension will paste your code and click Submit. "
-                                   "If it doesn't, paste with Ctrl+V/Cmd+V and click Submit.")
-                                    .arg(QUrl(url).host()));
+        log->info(tr("Submit"),
+                  tr("Opened %1. The Competitive Companion extension will paste your code and click Submit. "
+                     "If it doesn't, paste with Ctrl+V/Cmd+V and click Submit.")
+                      .arg(QUrl(url).host()));
         showToastMessage(tr("Submitting in the browser"));
     }
     else
@@ -121,8 +122,8 @@ QString CFTool::buildSubmitUrl(const QString &url)
         return QString("https://codeforces.com/contest/%1/submit/%2").arg(contestId, problem);
     }
 
-    QRegularExpression matchGroup(
-        "^https?://(?:www\\.)?codeforces\\.com/group/([^/]+)/contest/([1-9][0-9]*)/problem/([A-Za-z][0-9]?)(?:[/?#].*)?$");
+    QRegularExpression matchGroup("^https?://(?:www\\.)?codeforces\\.com/group/([^/]+)/contest/([1-9][0-9]*)/problem/"
+                                  "([A-Za-z][0-9]?)(?:[/?#].*)?$");
     match = matchGroup.match(url);
     if (match.hasMatch())
     {
@@ -170,8 +171,8 @@ bool CFTool::parseCfUrl(const QString &url, QString &contestId, QString &problem
         return true;
     }
 
-    QRegularExpression matchGroup(
-        "^https?://(?:www\\.)?codeforces\\.com/group/([^/]+)/contest/([1-9][0-9]*)/problem/([A-Za-z][0-9]?)(?:[/?#].*)?$");
+    QRegularExpression matchGroup("^https?://(?:www\\.)?codeforces\\.com/group/([^/]+)/contest/([1-9][0-9]*)/problem/"
+                                  "([A-Za-z][0-9]?)(?:[/?#].*)?$");
     match = matchGroup.match(url);
     if (match.hasMatch())
     {
@@ -183,7 +184,9 @@ bool CFTool::parseCfUrl(const QString &url, QString &contestId, QString &problem
     return false;
 }
 
-void CFTool::onReadReady() {}
+void CFTool::onReadReady()
+{
+}
 
 void CFTool::onFinished(int exitCode, QProcess::ExitStatus e)
 {

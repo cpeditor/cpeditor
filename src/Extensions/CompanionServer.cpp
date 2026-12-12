@@ -16,9 +16,9 @@
  */
 
 #include "Extensions/CompanionServer.hpp"
-#include "Extensions/SubmissionStore.hpp"
 #include "Core/EventLogger.hpp"
 #include "Core/MessageLogger.hpp"
+#include "Extensions/SubmissionStore.hpp"
 #include "third_party/qhttp/src/qhttpfwd.hpp"
 #include "third_party/qhttp/src/qhttpserver.hpp"
 #include "third_party/qhttp/src/qhttpserverconnection.hpp"
