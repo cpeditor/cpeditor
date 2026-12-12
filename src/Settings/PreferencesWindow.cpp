@@ -271,6 +271,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 "Competitive Companion/Set Time Limit For Tab", "Competitive Companion/Connection Port",
                 "Competitive Companion/Head Comments", "Competitive Companion/Head Comments Time Format",
                 "Competitive Companion/Head Comments Powered By CP Editor", "Competitive Companion/LeetCode Starter File",
+                "Competitive Companion/Ready File For Other Sites",
                 "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",
                 "Competitive Companion/Auto Click Submit"}, false)
             .page(TRKEY("CF Tool"), {"CF/Enable","CF/Path", "CF/Show Toast Messages"})

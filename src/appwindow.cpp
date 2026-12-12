@@ -32,6 +32,7 @@
 #include "Settings/PreferencesWindow.hpp"
 #include "Telemetry/UpdateChecker.hpp"
 #include "Util/FileUtil.hpp"
+#include "Util/Snippets.hpp"
 #include "Util/Util.hpp"
 #include "Widgets/SupportUsDialog.hpp"
 #include "application.hpp"
@@ -60,6 +61,19 @@ AppWindow::AppWindow(bool noRestoreSession, QWidget *parent) : QMainWindow(paren
 {
     LOG_INFO(BOOL_INFO_OF(noRestoreSession))
     ui->setupUi(this);
+
+    // Add the standard competitive programming snippets once (never overwrites yours)
+    if (!SettingsHelper::isCompletionDefaultSnippetsAdded())
+    {
+        auto cpp = SettingsHelper::getLanguageConfig("C++");
+        const auto existing = cpp.getSnippets();
+        for (const auto &snippet : Util::defaultCppSnippets())
+        {
+            if (!existing.contains(snippet.first))
+                cpp.setSnippet(snippet.first, snippet.second);
+        }
+        SettingsHelper::setCompletionDefaultSnippetsAdded(true);
+    }
     setAcceptDrops(true);
     allocate();
     setConnections();

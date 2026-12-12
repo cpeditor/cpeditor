@@ -27,7 +27,7 @@ QHash<QString, Entry> &entries()
     return map;
 }
 
-const qint64 LIFETIME_MS = 10 * 60 * 1000;
+const qint64 LIFETIME_MS = 10LL * 60 * 1000;
 
 void dropExpired()
 {

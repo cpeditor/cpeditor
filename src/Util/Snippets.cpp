@@ -87,7 +87,8 @@ struct Expander
             else if (n == '{')
             {
                 // Find the matching brace
-                int depth = 0, j = i + 1;
+                int depth = 0;
+                int j = i + 1;
                 for (; j < to; ++j)
                 {
                     if (s[j] == '\\')
@@ -106,7 +107,8 @@ struct Expander
                     ++i;
                     continue;
                 }
-                const int innerStart = i + 2, innerEnd = j;
+                const int innerStart = i + 2;
+                const int innerEnd = j;
                 int k = innerStart;
                 while (k < innerEnd && s[k].isDigit())
                     ++k;
@@ -142,7 +144,11 @@ ExpandedSnippet expandSnippet(const QString &content, const QString &indent)
     Expander e;
     e.indent = indent;
     e.run(content, 0, content.size());
-    int cursor = e.zeroPos >= 0 ? e.zeroPos : (e.firstFieldPos >= 0 ? e.firstFieldPos : e.out.size());
+    int cursor = static_cast<int>(e.out.size());
+    if (e.zeroPos >= 0)
+        cursor = e.zeroPos;
+    else if (e.firstFieldPos >= 0)
+        cursor = e.firstFieldPos;
     return {e.out, cursor};
 }
 
@@ -236,5 +242,128 @@ const QStringList &cppCompletionWords()
         return w;
     }();
     return words;
+}
+QList<QPair<QString, QString>> defaultCppSnippets()
+{
+    return {
+        {"tc", R"__(int t;
+cin >> t;
+while (t--) {
+    $0
+})__"},
+        {"nin", R"__(int n;
+cin >> n;
+$0)__"},
+        {"nm", R"__(int n, m;
+cin >> n >> m;
+$0)__"},
+        {"nk", R"__(int n, k;
+cin >> n >> k;
+$0)__"},
+        {"ab", R"__(int a, b;
+cin >> a >> b;
+$0)__"},
+        {"vin", R"__(int n;
+cin >> n;
+vector<int> a(n);
+for (auto &x : a) cin >> x;
+$0)__"},
+        {"ain", R"__(vector<int> ${1:a}(${2:n});
+for (auto &x : ${1:a}) cin >> x;
+$0)__"},
+        {"vin2", R"__(int n, m;
+cin >> n >> m;
+vector<vector<int>> a(n, vector<int>(m));
+for (auto &row : a) for (auto &x : row) cin >> x;
+$0)__"},
+        {"sin", R"__(string s;
+cin >> s;
+$0)__"},
+        {"lin", R"__(string s;
+getline(cin >> ws, s);
+$0)__"},
+        {"gin", R"__(int n, m;
+cin >> n >> m;
+vector<string> g(n);
+for (auto &row : g) cin >> row;
+$0)__"},
+        {"edges", R"__(vector<vector<int>> adj(n + 1);
+for (int i = 0; i < m; i++) {
+    int u, v;
+    cin >> u >> v;
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+}
+$0)__"},
+        {"tree", R"__(vector<vector<int>> adj(n + 1);
+for (int i = 0; i < n - 1; i++) {
+    int u, v;
+    cin >> u >> v;
+    adj[u].push_back(v);
+    adj[v].push_back(u);
+}
+$0)__"},
+        {"vout", R"__(for (auto &x : ${1:a}) cout << x << ' ';
+cout << '\n';
+$0)__"},
+        {"yes", R"__(cout << (${1:ok} ? "YES" : "NO") << '\n';$0)__"},
+        {"fori", R"__(for (int ${1:i} = 0; ${1:i} < ${2:n}; ${1:i}++) {
+    $0
+})__"},
+        {"forr", R"__(for (int ${1:i} = ${2:n} - 1; ${1:i} >= 0; ${1:i}--) {
+    $0
+})__"},
+        {"pre", R"__(vector<long long> pre(${1:n} + 1, 0);
+for (int i = 0; i < ${1:n}; i++) pre[i + 1] = pre[i] + ${2:a}[i];
+$0)__"},
+        {"bs", R"__(long long lo = ${1:0}, hi = ${2:1e18};
+while (lo < hi) {
+    long long mid = lo + (hi - lo) / 2;
+    if (${3:check}(mid)) hi = mid;
+    else lo = mid + 1;
+}
+$0)__"},
+        {"binpow", R"__(long long binpow(long long a, long long b, long long mod = 1e9 + 7) {
+    long long r = 1;
+    a %= mod;
+    while (b > 0) {
+        if (b & 1) r = r * a % mod;
+        a = a * a % mod;
+        b >>= 1;
+    }
+    return r;
+}
+$0)__"},
+        {"sortv", R"__(sort(${1:a}.begin(), ${1:a}.end());$0)__"},
+        {"dsu", R"__(struct DSU {
+    vector<int> p, sz;
+    DSU(int n) : p(n), sz(n, 1) { iota(p.begin(), p.end(), 0); }
+    int find(int x) { return p[x] == x ? x : p[x] = find(p[x]); }
+    bool unite(int a, int b) {
+        a = find(a), b = find(b);
+        if (a == b) return false;
+        if (sz[a] < sz[b]) swap(a, b);
+        p[b] = a;
+        sz[a] += sz[b];
+        return true;
+    }
+};
+$0)__"},
+        {"bfs", R"__(vector<int> dist(${1:n} + 1, -1);
+queue<int> q;
+q.push(${2:1});
+dist[${2:1}] = 0;
+while (!q.empty()) {
+    int u = q.front();
+    q.pop();
+    for (int v : adj[u]) {
+        if (dist[v] == -1) {
+            dist[v] = dist[u] + 1;
+            q.push(v);
+        }
+    }
+}
+$0)__"},
+    };
 }
 } // namespace Util

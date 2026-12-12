@@ -12,6 +12,8 @@
 #ifndef UTIL_SNIPPETS_HPP
 #define UTIL_SNIPPETS_HPP
 
+#include <QList>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 
@@ -43,6 +45,11 @@ bool parseSublimeSnippet(const QString &xml, QString *trigger, QString *content)
  * C++ keywords and common standard library names, offered while typing.
  */
 const QStringList &cppCompletionWords();
+
+/**
+ * Standard competitive programming snippets (name, content), added once to the C++ snippets.
+ */
+QList<QPair<QString, QString>> defaultCppSnippets();
 } // namespace Util
 
 #endif // UTIL_SNIPPETS_HPP

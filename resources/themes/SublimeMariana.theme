@@ -1,6 +1,6 @@
 {
     "metadata": {
-        "name": "Mariana",
+        "name": "Sublime Mariana",
         "revision": 1,
         "license": "MIT",
         "author": "CP Editor (colours after Sublime Text Mariana)"
@@ -27,22 +27,22 @@
             "text-color": "#f97b58"
         },
         "BuiltIn": {
-            "text-color": "#5fb4b4"
+            "text-color": "#fac863"
         },
         "Extension": {
-            "text-color": "#5fb4b4"
+            "text-color": "#fac863"
         },
         "Preprocessor": {
-            "text-color": "#c695c6"
+            "text-color": "#ec5f66"
         },
         "Attribute": {
-            "text-color": "#f9ae58"
+            "text-color": "#fac863"
         },
         "Char": {
             "text-color": "#99c794"
         },
         "SpecialChar": {
-            "text-color": "#5fb4b4"
+            "text-color": "#f99157"
         },
         "String": {
             "text-color": "#99c794"
@@ -57,20 +57,21 @@
             "text-color": "#99c794"
         },
         "DataType": {
-            "text-color": "#f9ae58",
+            "text-color": "#fac863",
             "italic": true
         },
         "DecVal": {
-            "text-color": "#f9ae58"
+            "text-color": "#f99157"
         },
         "BaseN": {
-            "text-color": "#f9ae58"
+            "text-color": "#f99157"
         },
         "Float": {
-            "text-color": "#f9ae58"
+            "text-color": "#f99157"
         },
         "Constant": {
-            "text-color": "#ec5f66"
+            "text-color": "#f99157",
+            "bold": true
         },
         "Comment": {
             "text-color": "#a6acb9",
@@ -109,12 +110,12 @@
     "editor-colors": {
         "BackgroundColor": "#303841",
         "CodeFolding": "#3b4550",
-        "BracketMatching": "#4f5b66",
+        "BracketMatching": "#5c6773",
         "CurrentLine": "#343d46",
         "IconBorder": "#303841",
         "IndentationLine": "#4f5b66",
         "LineNumbers": "#65737e",
-        "CurrentLineNumber": "#d8dee9",
+        "CurrentLineNumber": "#fac863",
         "MarkBookmark": "#6699cc",
         "MarkBreakpointActive": "#ec5f66",
         "MarkBreakpointReached": "#f9ae58",

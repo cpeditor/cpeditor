@@ -21,6 +21,6 @@
         <file>donate/ouuan-wechat-and-alipay.png</file>
     </qresource>
     <qresource prefix="/cpeditor-ksh">
-        <file alias="themes/Mariana.theme">themes/Mariana.theme</file>
+        <file alias="themes/SublimeMariana.theme">themes/SublimeMariana.theme</file>
     </qresource>
 </RCC>

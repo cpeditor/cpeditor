@@ -1574,12 +1574,16 @@ void CodeEditor::updateCompletion(bool force)
         completionPopup->setFocusPolicy(Qt::NoFocus);
         completionPopup->setSelectionMode(QAbstractItemView::SingleSelection);
         completionPopup->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        completionPopup->setVerticalScrollBarPolicy(Qt::ScrollBarAsNeeded);
         completionPopup->setUniformItemSizes(true);
         completionPopup->setStyleSheet(
             "QListWidget { background: #232a31; color: #d8dee9; border: 1px solid #4f5b66; border-radius: 6px; "
             "padding: 2px; outline: 0; }"
             "QListWidget::item { padding: 3px 8px; border-radius: 4px; }"
-            "QListWidget::item:selected { background: #5fb4b4; color: #1b2128; }");
+            "QListWidget::item:selected { background: #5fb4b4; color: #1b2128; }"
+            "QScrollBar:vertical { background: transparent; width: 8px; }"
+            "QScrollBar::handle:vertical { background: #65737e; border-radius: 4px; min-height: 20px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }");
         connect(completionPopup, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
             applyCompletion(item);
             setFocus();
@@ -1587,7 +1591,7 @@ void CodeEditor::updateCompletion(bool force)
     }
 
     completionPopup->clear();
-    const int limit = 50;
+    const int limit = 500;
     for (int i = 0; i < found.size() && i < limit; ++i)
     {
         const auto &c = found[i];
@@ -1604,6 +1608,7 @@ void CodeEditor::updateCompletion(bool force)
         completionPopup->addItem(item);
     }
     completionPopup->setCurrentRow(0);
+    completionPopup->scrollToTop();
 
     // Size and place it under the cursor (above it when there is no room)
     QFont popupFont = font();
@@ -1680,16 +1685,20 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
             return;
         case Qt::Key_Down:
             completionPopup->setCurrentRow((completionPopup->currentRow() + 1) % completionPopup->count());
+            completionPopup->scrollToItem(completionPopup->currentItem());
             return;
         case Qt::Key_Up:
             completionPopup->setCurrentRow((completionPopup->currentRow() - 1 + completionPopup->count()) %
                                            completionPopup->count());
+            completionPopup->scrollToItem(completionPopup->currentItem());
             return;
         case Qt::Key_PageDown:
             completionPopup->setCurrentRow(qMin(completionPopup->count() - 1, completionPopup->currentRow() + 9));
+            completionPopup->scrollToItem(completionPopup->currentItem());
             return;
         case Qt::Key_PageUp:
             completionPopup->setCurrentRow(qMax(0, completionPopup->currentRow() - 9));
+            completionPopup->scrollToItem(completionPopup->currentItem());
             return;
         default:
             break;
@@ -1725,9 +1734,8 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
 
     const QString typed = e->text();
     const bool wordChar = typed.size() == 1 && (typed[0].isLetterOrNumber() || typed[0] == '_');
-    if (wordChar && (e->modifiers() & ~Qt::ShiftModifier & ~Qt::KeypadModifier) == Qt::NoModifier)
-        updateCompletion();
-    else if (e->key() == Qt::Key_Backspace && popupVisible)
+    const bool plainTyping = wordChar && (e->modifiers() & ~Qt::ShiftModifier & ~Qt::KeypadModifier) == Qt::NoModifier;
+    if (plainTyping || (e->key() == Qt::Key_Backspace && popupVisible))
         updateCompletion();
     else if (e->key() != Qt::Key_Shift && e->key() != Qt::Key_Control && e->key() != Qt::Key_Alt &&
              e->key() != Qt::Key_Meta)

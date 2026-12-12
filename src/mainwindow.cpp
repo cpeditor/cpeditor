@@ -447,12 +447,11 @@ QString MainWindow::getCompleteTitle() const
 QString MainWindow::getTabTitle(bool complete, bool star, int removeLength)
 {
     QString tabTitle;
-    if (!complete || (isUntitled() && problemURL.isEmpty()))
+    const bool shortName = isUntitled() && SettingsHelper::isCompetitiveCompanionShortTabNames();
+    if (!complete || (isUntitled() && problemURL.isEmpty()) || shortName)
         tabTitle = getFileName();
     else if (!isUntitled())
         tabTitle = getFileName() + " - " + QFileInfo(filePath).path().remove(0, removeLength);
-    else if (SettingsHelper::isCompetitiveCompanionShortTabNames())
-        tabTitle = getFileName();
     else
         tabTitle = getFileName() + " - " + getProblemURL().remove(0, removeLength);
     if (star && isTextChanged())
@@ -677,6 +676,10 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
         const QString starterCode = data.doc["cpeditorCode"].toString();
         if (!starterCode.isEmpty() && language == "C++" && SettingsHelper::isCompetitiveCompanionLeetCodeStarterFile())
             editor->setPlainTextWithCursor(starterCode);
+        else if (const QString cpCode = data.doc["cpeditorCpCode"].toString();
+                 starterCode.isEmpty() && !cpCode.isEmpty() && language == "C++" &&
+                 SettingsHelper::isCompetitiveCompanionReadyFileForOtherSites())
+            editor->setPlainTextWithCursor(cpCode);
         else if (starterCode.isEmpty() && !SettingsHelper::isCompetitiveCompanionUseTemplateForOtherSites())
             editor->setPlainText(QString());
 

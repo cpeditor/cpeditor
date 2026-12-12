@@ -356,7 +356,8 @@ void CodeSnippetsPage::importSublimeSnippetFolder()
     if (dir.isEmpty())
         return;
 
-    int imported = 0, failed = 0;
+    int imported = 0;
+    int failed = 0;
     QDirIterator it(dir, {"*.sublime-snippet"}, QDir::Files, QDirIterator::Subdirectories);
     while (it.hasNext())
     {
@@ -375,7 +376,8 @@ void CodeSnippetsPage::importSublimeSnippetFolder()
 bool CodeSnippetsPage::importSublimeSnippetFile(const QString &file)
 {
     const QString xml = Util::readFile(file, "CodeSnippetsPage::importSublimeSnippetFile");
-    QString trigger, content;
+    QString trigger;
+    QString content;
     if (xml.isNull() || !Util::parseSublimeSnippet(xml, &trigger, &content))
         return false;
 

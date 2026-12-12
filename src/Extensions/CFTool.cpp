@@ -17,6 +17,7 @@
 #include <QRegularExpression>
 #include <QTextStream>
 #include <QUrl>
+#include <algorithm>
 
 namespace Extensions
 {
@@ -104,10 +105,7 @@ static bool isFunctionStyleJudge(const QString &url)
 {
     static const QStringList hosts = {"leetcode.com", "leetcode.cn",        "geeksforgeeks.org",
                                       "lintcode.com", "naukri.com/code360", "techiedelight.com"};
-    for (const auto &h : hosts)
-        if (url.contains(h))
-            return true;
-    return false;
+    return std::any_of(hosts.begin(), hosts.end(), [&url](const QString &h) { return url.contains(h); });
 }
 
 void CFTool::submit(const QString &filePath, const QString &url, const QString &language)
@@ -277,7 +275,7 @@ void CFTool::onReadReady()
 {
 }
 
-void CFTool::onFinished(int exitCode, QProcess::ExitStatus e)
+void CFTool::onFinished(int exitCode, QProcess::ExitStatus e) // NOLINT(readability-convert-member-functions-to-static)
 {
     Q_UNUSED(exitCode);
     Q_UNUSED(e);

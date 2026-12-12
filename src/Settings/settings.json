@@ -327,7 +327,7 @@
   {
     "name": "Editor Theme",
     "type": "QString",
-    "default": "Mariana",
+    "default": "Sublime Mariana",
     "ui": "QComboBox",
     "param": "Editor::KSyntaxHighlightingRepository::themeNames()",
     "tip": "The syntax highlight theme of the code editor"
@@ -363,6 +363,13 @@
           }
       ],
       "tip": "Also suggest names (variables, functions) already used in the file."
+  },
+  {
+      "name": "Completion/Default Snippets Added",
+      "type": "bool",
+      "default": false,
+      "notr": true,
+      "noDoc": true
   },
   {
     "name": "Highlight Error Line",
@@ -631,6 +638,18 @@
       "tip": "For LeetCode problems in C++, open LeetCode's own class Solution with a main() made for that problem, and put the cursor inside your function.\nTurn off to use your normal C++ template."
   },
   {
+      "name": "Competitive Companion/Ready File For Other Sites",
+      "desc": "Open a ready file that already reads the input (Codeforces, CodeChef...)",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Competitive Companion/Enable"
+          }
+      ],
+      "tip": "For Codeforces, CodeChef, AtCoder and similar sites, open a contest template whose solve() already reads the input (test count, n, arrays, strings, grids, edges), worked out from the samples.\nWhen the samples are unclear, solve() is left empty.\nTurn off to use your own C++ template."
+  },
+  {
       "name": "Competitive Companion/Use Template For Other Sites",
       "desc": "Use my C++ template for other sites",
       "type": "bool",
@@ -640,7 +659,7 @@
               "name": "Competitive Companion/Enable"
           }
       ],
-      "tip": "For Codeforces, CodeChef, AtCoder and other sites, start the new tab with your template.\nTurn off to start with an empty file."
+      "tip": "For Codeforces, CodeChef, AtCoder and other sites, start the new tab with your template.\nUsed when the ready file is turned off or not available. Turn off to start with an empty file."
   },
   {
       "name": "Competitive Companion/Short Tab Names",
