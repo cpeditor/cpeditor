@@ -181,7 +181,7 @@ void Highlighter::highlightBlock(const QString &text)
     if (!data)
     { // first time we highlight this
         data = new TextBlockUserData;
-        data->state = state;
+        data->state = std::move(state);
         data->foldingRegions = foldingRegions;
         data->attributes = m_attributes;
         setCurrentBlockUserData(data);
@@ -194,7 +194,7 @@ void Highlighter::highlightBlock(const QString &text)
     { // we ended up in the same state, so we are done here
         return;
     }
-    data->state = state;
+    data->state = std::move(state);
     data->foldingRegions = foldingRegions;
 
     const auto nextBlock = currentBlock().next();
