@@ -189,10 +189,17 @@ void PreferencesPageTemplate::makeSettingsTheSameAsUI()
 void PreferencesPageTemplate::onDependencyUpdated(const QString &settingName)
 {
     auto si = SettingsInfo::findSetting(settingName);
-    auto *currentWidget = widgets[options.indexOf(settingName)]->coreWidget();
+    const auto index = options.indexOf(settingName);
+    if (index < 0)
+        return;
+    auto *currentWidget = widgets[index]->coreWidget();
     for (auto const &depend : si.depends)
     {
-        auto *dependWidget = widgets[options.indexOf(depend.first)];
+        // A dependency on another page cannot be checked here: ignore it instead of crashing
+        const auto dependIndex = options.indexOf(depend.first);
+        if (dependIndex < 0)
+            continue;
+        auto *dependWidget = widgets[dependIndex];
         if (depend.second(dependWidget->getVariant()))
         {
             if (!si.requireAllDepends)

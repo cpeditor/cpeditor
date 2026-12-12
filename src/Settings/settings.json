@@ -687,11 +687,6 @@
       "desc": "Also click the site's Submit button",
       "type": "bool",
       "default": false,
-      "depends": [
-          {
-              "name": "Competitive Companion/Enable"
-          }
-      ],
       "tip": "When you click Submit, the browser opens the problem and the extension pastes your code and picks the language.\nTurn this on to also click the site's Submit button for you."
   },
   {
