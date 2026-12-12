@@ -312,26 +312,15 @@ void MainWindow::setCFToolUI()
         connect(cftool, &Extensions::CFTool::requestToastMessage, this, &MainWindow::requestToastMessage);
         ui->compileAndRunButtons->addWidget(submitToCodeforces);
         connect(submitToCodeforces, &QPushButton::clicked, this, [this] {
-            emit confirmTriggered(this);
-            auto response =
-                QMessageBox::warning(this, tr("Sure to submit"),
-                                     tr("Are you sure you want to submit this solution?\n\n URL: %1\n Language: %2")
-                                         .arg(problemURL, language),
-                                     QMessageBox::Yes | QMessageBox::No);
-
-            if (response == QMessageBox::Yes)
+            auto path = tmpPath();
+            if (path.isEmpty())
             {
-                auto path = tmpPath();
-                if (path.isEmpty())
-                {
-                    QMessageBox::warning(this, tr("CF Tool"),
-                                         tr("Failed to save the temp file, and the solution is not submitted."));
-                }
-                else
-                {
-                    log->clear();
-                    cftool->submit(tmpPath(), problemURL, language);
-                }
+                log->error(tr("Submit"), tr("Failed to save the temp file, and the solution is not submitted."));
+            }
+            else
+            {
+                log->clear();
+                cftool->submit(path, problemURL, language);
             }
         });
     }
