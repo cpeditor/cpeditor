@@ -56,6 +56,60 @@ static QString markedRegion(const QString &source)
     return lines.mid(begin + 1, end - begin - 1).join('\n').trimmed() + '\n';
 }
 
+// Function-style judges (LeetCode etc.) only want "class Solution { ... };"
+static QString solutionClass(const QString &source)
+{
+    static const QRegularExpression re(R"((^|\n)[ \t]*class\s+Solution\b[^{;]*\{)");
+    const auto m = re.match(source);
+    if (!m.hasMatch())
+        return QString();
+    const int start = m.capturedStart() + m.capturedLength(1);
+    int depth = 0;
+    for (int i = m.capturedEnd() - 1; i < source.size(); ++i)
+    {
+        const QChar c = source[i];
+        if (c == '/' && i + 1 < source.size() && source[i + 1] == '/')
+        {
+            const int nl = source.indexOf('\n', i);
+            if (nl < 0)
+                return QString();
+            i = nl;
+            continue;
+        }
+        if (c == '/' && i + 1 < source.size() && source[i + 1] == '*')
+        {
+            const int close = source.indexOf("*/", i + 2);
+            if (close < 0)
+                return QString();
+            i = close + 1;
+            continue;
+        }
+        if (c == '"' || c == '\'')
+        {
+            int j = i + 1;
+            while (j < source.size() && source[j] != c && source[j] != '\n')
+                j += (source[j] == '\\') ? 2 : 1;
+            i = j;
+            continue;
+        }
+        if (c == '{')
+            ++depth;
+        else if (c == '}' && --depth == 0)
+            return source.mid(start, i + 1 - start).trimmed() + ";\n";
+    }
+    return QString();
+}
+
+static bool isFunctionStyleJudge(const QString &url)
+{
+    static const QStringList hosts = {"leetcode.com", "leetcode.cn",        "geeksforgeeks.org",
+                                      "lintcode.com", "naukri.com/code360", "techiedelight.com"};
+    for (const auto &h : hosts)
+        if (url.contains(h))
+            return true;
+    return false;
+}
+
 void CFTool::submit(const QString &filePath, const QString &url, const QString &language)
 {
     LOG_INFO(INFO_OF(filePath) << INFO_OF(url) << INFO_OF(language));
@@ -84,7 +138,14 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
     }
 
     // Always keep the code on the clipboard, in case the extension is missing or the site changes
-    QGuiApplication::clipboard()->setText(markedRegion(sourceCode));
+    QString toCopy = markedRegion(sourceCode);
+    if (toCopy == sourceCode && isFunctionStyleJudge(url))
+    {
+        const QString cls = solutionClass(sourceCode);
+        if (!cls.isEmpty())
+            toCopy = cls;
+    }
+    QGuiApplication::clipboard()->setText(toCopy);
 
     QString targetUrl = url.contains("codeforces.com") ? buildSubmitUrl(url) : url;
     if (targetUrl.isEmpty())
