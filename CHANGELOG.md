@@ -1,5 +1,9 @@
 ## UNRELEASED
 
+### Added
+
+-   Add LSP autocomplete for C++, Python, and Java. (#156)
+
 ### Fixed
 
 -   Fix numeric spinboxes on Windows rendering digits as CJK punctuation when system native digits start with `U+3007`. (#1528)
