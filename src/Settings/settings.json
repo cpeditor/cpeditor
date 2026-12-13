@@ -864,6 +864,45 @@
     "tip": "Use autocomplete results from Language server"
   },
   {
+    "name": "LSP/Autocomplete Delay C++",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete C++"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
+  },
+  {
+    "name": "LSP/Autocomplete Delay Java",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete Java"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
+  },
+  {
+    "name": "LSP/Autocomplete Delay Python",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete Python"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
+  },
+  {
     "name": "LSP/Delay C++",
     "type": "int",
     "desc": "Delay in Linting (ms)",

@@ -2089,6 +2089,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>Используйте результаты автозаполнения с языкового сервера</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation>Задержка автозавершения (мс)</translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation>Время ожидания после ввода до отправки запроса на автозавершение</translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Задержка операции Linting в мс</translation>
     </message>

@@ -30,7 +30,6 @@ namespace Extensions
 {
 namespace
 {
-constexpr int completionDelay = 140;
 constexpr int fullSync = 1;
 constexpr int incrementalSync = 2;
 
@@ -115,7 +114,6 @@ LanguageServer::LanguageServer(QString const &lang) : language(lang)
 {
     LOG_INFO(INFO_OF(lang));
     completionTimer.setSingleShot(true);
-    completionTimer.setInterval(completionDelay);
     connect(&completionTimer, &QTimer::timeout, this, &LanguageServer::requestCompletion);
 }
 
@@ -337,7 +335,8 @@ void LanguageServer::queueCompletion(const QString &triggerCharacter)
 
     completionRequest =
         CompletionRequest{m_editor->document()->revision(), m_editor->textCursor().position(), triggerCharacter, {}};
-    completionTimer.start();
+    const int delay = SettingsManager::get("LSP/Autocomplete Delay " + language).toInt();
+    completionTimer.start(qMax(0, delay));
 }
 
 bool LanguageServer::completionIsCurrent() const

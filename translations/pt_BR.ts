@@ -2088,6 +2088,14 @@ O arquivo fonte não será aberto se for muito extenso.</translation>
         <translation>Usar o completar automaticamente os resultados do servidor de linguagem</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Atraso no &quot;linting&quot; (ms)</translation>
     </message>

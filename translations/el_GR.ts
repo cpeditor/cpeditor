@@ -2086,6 +2086,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>Χρησιμοποίησε τις απαντήσεις αυτόματης ολοκλήρωσης του Language Server</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Καθυστέρηση Linting σε ms</translation>
     </message>
