@@ -71,6 +71,7 @@ QList<CompletionEdit> sortedCompletionEdits(const CompletionCandidate &candidate
 {
     auto edits = candidate.additionalEdits;
     edits.append(candidate.edit);
+    // All offsets refer to the original text, so apply later edits first to keep earlier offsets valid.
     std::sort(edits.begin(), edits.end(),
               [](const CompletionEdit &left, const CompletionEdit &right) { return left.start > right.start; });
 

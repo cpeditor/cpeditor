@@ -464,11 +464,16 @@ void LanguageServer::onLSPServerRequestArrived(const QString &method, const QJso
 
 void LanguageServer::onLSPServerErrorArrived(const QJsonValue &id, const QJsonObject &error)
 {
+    constexpr int requestCancelled = static_cast<int>(ErrorCode::RequestCancelled);
+    constexpr int contentModified = -32801;
+    constexpr int serverCancelled = -32802;
+
     if (completionRequest && !completionRequest->id.isEmpty() && completionRequest->id == id.toString())
         cancelCompletion();
 
     const int code = error.value("code").toInt();
-    if (code != -32800 && code != -32801 && code != -32802)
+    // Cancelled and stale requests are expected during editing.
+    if (code != requestCancelled && code != contentModified && code != serverCancelled)
         LOG_WARN("Language server request failed: " << QJsonDocument(error).toJson(QJsonDocument::Compact));
 
     if (!initializeRequestId.isEmpty() && initializeRequestId == id.toString())
