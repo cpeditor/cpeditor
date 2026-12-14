@@ -290,6 +290,10 @@ class CodeEditor : public QPlainTextEdit
     bool applyCompletion(QListWidgetItem *item = nullptr);
 
     QListWidget *completionPopup = nullptr;
+    QStringList completionSnippetsCache;
+    QStringList completionWordsCache;
+    QString completionCacheLanguage;
+    qint64 completionCacheTime = 0;
 
     /**
      * @brief Method for getting character under

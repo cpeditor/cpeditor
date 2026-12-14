@@ -126,6 +126,15 @@ QTextStream &Log::log(const QString &priority, QString funcName, int line, QStri
         bool opened = logFile.open(stderr, QIODevice::WriteOnly);
         (void)opened; // Suppress unused warning
     }
+
+    // Write buffered lines to disk at most every 2 seconds instead of after every line
+    static qint64 lastFlush = 0;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now - lastFlush > 2000)
+    {
+        logStream.flush();
+        lastFlush = now;
+    }
     if (funcName.size() > MAXIMUM_FUNCTION_NAME_SIZE)
         funcName = funcName.right(MAXIMUM_FUNCTION_NAME_SIZE);
 

@@ -380,12 +380,19 @@ static QString shortProblemName(const QString &url, const QString &name)
         {R"(lightoj\.com/problem/([\w-]+))", "LOJ %1"},
         {R"(usaco\.org/index\.php\?page=viewproblem2&cpid=(\d+))", "USACO %1"},
     };
-    for (const auto &rule : rules)
+    // Compiled once: this runs every time a tab title is drawn
+    static const QList<QPair<QRegularExpression, QString>> compiled = [] {
+        QList<QPair<QRegularExpression, QString>> list;
+        for (const auto &rule : rules)
+            list.push_back({QRegularExpression(rule.pattern), rule.format});
+        return list;
+    }();
+    for (const auto &rule : compiled)
     {
-        auto m = QRegularExpression(rule.pattern).match(url);
+        auto m = rule.first.match(url);
         if (m.hasMatch())
         {
-            QString out = rule.format;
+            QString out = rule.second;
             for (int i = 1; i <= m.lastCapturedIndex(); ++i)
                 out = out.arg(m.captured(i));
             return out;
@@ -398,7 +405,8 @@ static QString shortProblemName(const QString &url, const QString &name)
         {"toph.co", "Toph"},          {"dmoj.ca", "DMOJ"},          {"eolymp.com", "Eolymp"}, {"vjudge.net", "VJ"},
     };
     QString clean = name;
-    clean.remove(QRegularExpression(R"([\\/:*?"<>|])"));
+    static const QRegularExpression badChars(R"([\\/:*?"<>|])");
+    clean.remove(badChars);
     clean = clean.trimmed();
 
     // Last part of the URL, e.g. "two-sum"
@@ -413,7 +421,8 @@ static QString shortProblemName(const QString &url, const QString &name)
     if (!clean.isEmpty())
         return clean;
 
-    const QString host = QUrl(url).host().remove(QRegularExpression(R"(^www\.)")).section('.', 0, 0);
+    static const QRegularExpression www(R"(^www\.)");
+    const QString host = QUrl(url).host().remove(www).section('.', 0, 0);
     return slug.isEmpty() ? host : host + " " + slug;
 }
 

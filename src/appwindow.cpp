@@ -79,8 +79,16 @@ AppWindow::AppWindow(bool noRestoreSession, QWidget *parent) : QMainWindow(paren
     if (!SettingsHelper::isSetupAppearanceDefaultsApplied())
     {
         SettingsHelper::setEditorTheme("Sublime Mariana");
-        SettingsHelper::setUIStyle("Modern Dark");
         SettingsHelper::setSetupAppearanceDefaultsApplied(true);
+    }
+
+    // The native macOS look is the fastest; Modern Dark stays available in Preferences > Appearance.
+    // The Sublime Mariana editor colours are kept.
+    if (!SettingsHelper::isSetupNativeStyleApplied())
+    {
+        if (SettingsHelper::getUIStyle() == "Modern Dark")
+            SettingsHelper::setUIStyle("default");
+        SettingsHelper::setSetupNativeStyleApplied(true);
     }
     setAcceptDrops(true);
     allocate();

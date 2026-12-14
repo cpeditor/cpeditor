@@ -51,6 +51,7 @@
 #include <KSyntaxHighlighting/Definition>
 #include <KSyntaxHighlighting/Format>
 #include <QApplication>
+#include <QDateTime>
 #include <QFontDatabase>
 #include <QListWidget>
 #include <QMimeData>
@@ -1536,10 +1537,20 @@ void CodeEditor::updateCompletion(bool force)
         found.push_back({name, snippet});
     };
 
+    // The snippet list and the words of the file are cached and refreshed at most every 1.5 seconds,
+    // so typing stays fast in long files
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const bool refresh = now - completionCacheTime > 1500 || completionCacheLanguage != language;
+    if (refresh)
+    {
+        completionCacheTime = now;
+        completionCacheLanguage = language;
+        completionSnippetsCache = SettingsHelper::getLanguageConfig(language).getSnippets();
+        completionSnippetsCache.sort(Qt::CaseInsensitive);
+    }
+
     // 1. Your snippets
-    QStringList snippets = SettingsHelper::getLanguageConfig(language).getSnippets();
-    snippets.sort(Qt::CaseInsensitive);
-    for (const auto &name : snippets)
+    for (const auto &name : std::as_const(completionSnippetsCache))
         consider(name, true);
 
     // 2. Keywords and library names
@@ -1550,14 +1561,17 @@ void CodeEditor::updateCompletion(bool force)
     // 3. Words already in this file
     if (SettingsHelper::isCompletionWordsFromFile())
     {
-        static const QRegularExpression wordRe(R"([A-Za-z_][A-Za-z0-9_]{2,})");
-        QStringList words;
-        auto it = wordRe.globalMatch(toPlainText());
-        while (it.hasNext())
-            words.push_back(it.next().captured());
-        words.removeDuplicates();
-        words.sort(Qt::CaseInsensitive);
-        for (const auto &word : words)
+        if (refresh || completionWordsCache.isEmpty())
+        {
+            static const QRegularExpression wordRe(R"([A-Za-z_][A-Za-z0-9_]{2,})");
+            QSet<QString> unique;
+            auto it = wordRe.globalMatch(toPlainText());
+            while (it.hasNext())
+                unique.insert(it.next().captured());
+            completionWordsCache = QStringList(unique.begin(), unique.end());
+            completionWordsCache.sort(Qt::CaseInsensitive);
+        }
+        for (const auto &word : std::as_const(completionWordsCache))
             consider(word, false);
     }
 
@@ -1589,8 +1603,10 @@ void CodeEditor::updateCompletion(bool force)
         });
     }
 
+    completionPopup->setUpdatesEnabled(false);
     completionPopup->clear();
-    const int limit = 500;
+    const int limit = 300;
+    int tooltips = 0;
     for (int i = 0; i < found.size() && i < limit; ++i)
     {
         const auto &c = found[i];
@@ -1602,7 +1618,8 @@ void CodeEditor::updateCompletion(bool force)
             QFont f = font();
             f.setBold(true);
             item->setFont(f);
-            item->setToolTip(snippetNamed(c.name).left(600));
+            if (tooltips++ < 20) // only the first ones: reading every snippet on each key press is slow
+                item->setToolTip(snippetNamed(c.name).left(600));
         }
         completionPopup->addItem(item);
     }
@@ -1614,7 +1631,7 @@ void CodeEditor::updateCompletion(bool force)
     completionPopup->setFont(popupFont);
     const QFontMetrics fm(popupFont);
     int width = 160;
-    for (int i = 0; i < completionPopup->count(); ++i)
+    for (int i = 0; i < completionPopup->count() && i < 30; ++i) // the visible part is enough
         width = qMax(width, fm.horizontalAdvance(completionPopup->item(i)->text()) + 40);
     width = qMin(width, qMax(200, viewport()->width() - 20));
     const int rowHeight = qMax(completionPopup->sizeHintForRow(0), fm.height() + 6);
@@ -1627,6 +1644,7 @@ void CodeEditor::updateCompletion(bool force)
     pos.setX(qMax(0, qMin(pos.x(), this->width() - width - 4)));
     pos.setY(qMax(0, pos.y()));
     completionPopup->setGeometry(QRect(pos, QSize(width, height)));
+    completionPopup->setUpdatesEnabled(true);
     completionPopup->show();
     completionPopup->raise();
 }

@@ -386,6 +386,13 @@
       "noDoc": true
   },
   {
+      "name": "Setup/Native Style Applied",
+      "type": "bool",
+      "default": false,
+      "notr": true,
+      "noDoc": true
+  },
+  {
     "name": "Highlight Error Line",
     "desc": "Highlight lines containing diagnostics",
     "type": "bool",
@@ -1209,7 +1216,7 @@
     "name": "UI Style",
     "type": "QString",
     "ui": "QComboBox",
-    "default": "Modern Dark",
+    "default": "default",
     "param": "Core::StyleManager::styleList()",
     "tip": "The style of the whole application."
   },
