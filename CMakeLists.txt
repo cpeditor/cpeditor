@@ -269,6 +269,8 @@ add_executable(cpeditor
     src/Util/TestImport.hpp
     src/Util/TestGenerator.cpp
     src/Util/TestGenerator.hpp
+    src/Util/LiveCheck.cpp
+    src/Util/LiveCheck.hpp
     src/Util/ProgramRunner.cpp
     src/Util/ProgramRunner.hpp
     src/Util/AiClient.cpp

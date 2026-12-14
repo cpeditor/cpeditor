@@ -857,7 +857,7 @@
       "desc": "Test generator (\"Generate Tests\" button)",
       "type": "bool",
       "default": false,
-      "tip": "Shows a \"Generate Tests\" button in the test cases panel. It works out the input format and constraints from the samples, makes inputs on your Mac, and fills the expected outputs with a reference solution.\nOff: the panel looks and works as usual."
+      "tip": "Shows a \"Generate Tests\" button in the test cases panel, with two tabs:\nLocal: works out the input format and constraints from the samples and makes inputs on your Mac.\nAI: a reference solution (used only if it passes every sample) and a smart generator, from Gemini, Groq, OpenAI or Claude. You can also ask the AI a question with a photo.\nOff: the panel looks and works as usual."
   },
   {
       "name": "Test Generator/Count",
@@ -957,71 +957,69 @@
       "tip": "Small random tests: easy to read when an answer is wrong."
   },
   {
-      "name": "Test Generator/Use GitHub AI",
-      "desc": "Use Gemini (free Google AI) for a smart generator and a reference solution",
-      "type": "bool",
-      "default": false,
-      "depends": [
-          {
-              "name": "Test Generator/Enable"
-          }
-      ],
-      "tip": "Sends only the problem statement and samples to Google Gemini (free API key from aistudio.google.com) and asks for an input generator and a correct solution.\nThe solution must pass every sample before it is used; the programs run on your Mac in a sandbox (no internet, no access to your files).\nYour code and your files are never sent."
+      "name": "AI/Provider",
+      "desc": "AI service",
+      "type": "QString",
+      "default": "Gemini",
+      "ui": "QComboBox",
+      "param": "QStringList {\"Gemini\", \"Groq\", \"OpenAI\", \"Claude\"}",
+      "tip": "The AI used by the test generator, \"Ask the AI\" and the complexity explanation.\nGemini: free key at aistudio.google.com. Groq: free key at console.groq.com. OpenAI and Claude: paid keys.\nSet the key in the test generator window (AI tab > Set Key); it is kept in your Mac's Keychain."
   },
   {
-      "name": "Test Generator/Model",
+      "name": "AI/Gemini Model",
       "desc": "Gemini model",
       "type": "QString",
       "default": "gemini-3.8-flash",
-      "depends": [
-          {
-              "name": "Test Generator/Use GitHub AI"
-          }
-      ],
-      "tip": "The Gemini model name. If Google retires it, CP Editor switches to the newest Flash model automatically."
+      "tip": "If Google retires it, CP Editor switches to the newest Flash model automatically."
   },
   {
-      "name": "Test Generator/Fallback To Mini",
-      "desc": "When the free limit is reached, try the Flash-Lite model",
+      "name": "AI/Groq Model",
+      "desc": "Groq model",
+      "type": "QString",
+      "default": "openai/gpt-oss-120b",
+      "tip": "A model for code. Photos are sent to a Groq model that can read pictures."
+  },
+  {
+      "name": "AI/OpenAI Model",
+      "desc": "OpenAI model",
+      "type": "QString",
+      "default": "gpt-6.2-sol",
+      "tip": "Any OpenAI model name; click the ↻ button in the AI tab to list the models of your key."
+  },
+  {
+      "name": "AI/Claude Model",
+      "desc": "Claude model",
+      "type": "QString",
+      "default": "claude-sonnet-5-5",
+      "tip": "Any Claude model name; click the ↻ button in the AI tab to list the models of your key."
+  },
+  {
+      "name": "AI/Use Another Provider When Limited",
+      "desc": "When the free limit is reached, use another AI you have a key for",
       "type": "bool",
       "default": true,
-      "depends": [
-          {
-              "name": "Test Generator/Use GitHub AI"
-          }
-      ],
-      "tip": "Flash-Lite has its own free limit, so you can keep generating when the Flash limit is used up."
+      "tip": "First a lighter model of the same service is tried, then the next service with a saved key (for example Gemini, then Groq)."
   },
   {
-      "name": "Test Generator/Show AI Code",
+      "name": "AI/Ask Before Sending",
+      "desc": "Ask before each request to the AI",
+      "type": "bool",
+      "default": false,
+      "tip": "On: shows exactly what will be sent and asks every time.\nOff: sends without asking. The generator sends only the statement, the photo and the samples; your code is sent only when you tick \"my code\" or click \"Explain with AI\"."
+  },
+  {
+      "name": "AI/Show Code Before Running",
       "desc": "Show the AI's code before running it",
       "type": "bool",
       "default": false,
-      "depends": [
-          {
-              "name": "Test Generator/Use GitHub AI"
-          }
-      ],
-      "tip": "Shows the reference solution before running it (only while the window is open). AI code always runs in a sandbox."
-  },
-  {
-      "name": "Test Generator/Ask Before Sending",
-      "desc": "Ask before each request to Gemini",
-      "type": "bool",
-      "default": false,
-      "depends": [
-          {
-              "name": "Test Generator/Use GitHub AI"
-          }
-      ],
-      "tip": "On: shows exactly what will be sent and asks every time.\nOff: sends the statement and samples without asking (your code is never sent by the generator)."
+      "tip": "Shows the AI's reference solution before it runs (only while the window is open). AI code always runs in a sandbox: no internet, no access to your files."
   },
   {
       "name": "Complexity/Enable",
       "desc": "Complexity tool (\"Complexity\" tab next to Messages)",
       "type": "bool",
-      "default": true,
-      "tip": "Adds a Complexity tab next to Messages. Analyse runs your code on growing inputs on your Mac, measures time and memory, fits O(n), O(n log n), O(n^2)... and predicts TLE / MLE at the largest input. Colourful graphs.\nRuns only when you click Analyse. Off: only the Messages panel is shown."
+      "default": false,
+      "tip": "Adds a Complexity tab next to Messages. Analyse runs your code on growing inputs on your Mac, measures time and memory, fits O(n), O(n log n), O(n^2)... and predicts TLE / MLE at the largest input. Colourful graphs.\nRuns only when you click Analyse. Off by default. Off: only the Messages panel is shown."
   },
   {
       "name": "Complexity/Memory Limit",

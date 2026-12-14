@@ -13,6 +13,7 @@
 #define UTIL_PROGRAMRUNNER_HPP
 
 #include <QByteArray>
+#include <QProcessEnvironment>
 #include <QString>
 #include <QStringList>
 #include <functional>
@@ -49,6 +50,7 @@ struct RunOptions
     bool measure = false;            // time and peak memory through /usr/bin/time -l (macOS)
     bool sandbox = false;            // macOS sandbox: no network, no writing outside workDir, no reading /Users
     QString workDir;                 // working directory (and the only writable place in the sandbox)
+    QProcessEnvironment environment; // empty: CP Editor's own
     std::function<bool()> cancelled; // polled while waiting; return true to stop
 };
 

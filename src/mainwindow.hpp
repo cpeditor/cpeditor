@@ -277,7 +277,10 @@ class MainWindow : public QMainWindow
     QProcess *liveCheckProcess = nullptr;
     QTemporaryDir *liveCheckDir = nullptr;
     QString liveCheckedText;
+    QString liveCheckCompiler;   // the compiler in use, told once in Messages
+    QString liveCheckLastStatus; // the last message, not repeated
     void runLiveCheck();
+    void liveCheckStatus(const QString &message, bool problem);
     void onLiveCheckFinished();
 
     // Test generator and complexity tool

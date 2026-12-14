@@ -10,6 +10,7 @@
  */
 
 #include "Util/ProgramRunner.hpp"
+#include "Util/LiveCheck.hpp"
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -107,6 +108,8 @@ RunResult runProgram(const QString &program, const RunOptions &options)
 #endif
 
     QProcess process;
+    if (!options.environment.isEmpty())
+        process.setProcessEnvironment(options.environment);
     if (!options.workDir.isEmpty())
         process.setWorkingDirectory(options.workDir);
     if (!options.inputFile.isEmpty())
@@ -206,6 +209,7 @@ bool compileCpp(const QString &compileCommand, const QString &preferredCompiler,
     options.timeoutMs = 120000;
     options.cancelled = cancelled;
     options.workDir = QFileInfo(binary).absolutePath();
+    options.environment = compilerEnvironment();
     const RunResult r = runProgram(compiler, options);
     if (!r.started || r.cancelled || r.timedOut || r.exitCode != 0 || !QFileInfo::exists(binary))
     {

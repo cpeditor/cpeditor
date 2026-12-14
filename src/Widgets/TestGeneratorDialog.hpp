@@ -14,6 +14,7 @@
 
 #include "Util/TestGenerator.hpp"
 #include <QDialog>
+#include <QImage>
 #include <QList>
 #include <QMap>
 #include <QPair>
@@ -29,6 +30,8 @@ class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
 class QSpinBox;
+class QTabWidget;
+class QTextBrowser;
 
 namespace Widgets
 {
@@ -58,6 +61,15 @@ class TestGeneratorDialog : public QDialog
     }
 
   private:
+    QString provider() const;
+    bool inputsFromAi() const;
+    QString expectedFrom() const;
+    void loadModels();
+    bool updateKeyStatus();
+    static QByteArray pngOf(QImage image);
+    void loadPhoto();
+    void updatePhotoLabel(const QString &name);
+    void ask();
     void buildConstraintsForm(QWidget *box);
     bool readConstraints(Util::Constraints *constraints);
     void generate();
@@ -84,8 +96,17 @@ class TestGeneratorDialog : public QDialog
 
     QMap<Util::Shape, QCheckBox *> shapeBoxes;
     QSpinBox *countBox = nullptr;
-    QComboBox *inputSource = nullptr;
-    QComboBox *expectedSource = nullptr;
+    QTabWidget *tabs = nullptr;
+    QComboBox *localExpected = nullptr;
+    QComboBox *providerBox = nullptr, *modelBox = nullptr, *aiInputs = nullptr;
+    QLabel *keyStatus = nullptr, *photoLabel = nullptr;
+    QPlainTextEdit *statementEdit = nullptr;
+    QLineEdit *questionEdit = nullptr;
+    QPushButton *askButton = nullptr;
+    QCheckBox *includeStatement = nullptr, *includePhoto = nullptr, *includeCode = nullptr;
+    QTextBrowser *answerView = nullptr;
+    QString photoFile; // a picture or PDF of the statement (read only when it is sent)
+    QByteArray photo;  // PNG
     QComboBox *destination = nullptr;
     QWidget *filesBox = nullptr;
     QLineEdit *folderEdit = nullptr, *nameEdit = nullptr, *inExtEdit = nullptr, *outExtEdit = nullptr;

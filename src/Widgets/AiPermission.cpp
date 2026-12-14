@@ -29,13 +29,13 @@ AiPermission askAiPermission(QWidget *parent, const QString &model, const QStrin
                              const QString &retriesNote)
 {
     QDialog dialog(parent);
-    dialog.setWindowTitle(QObject::tr("Send to Gemini?"));
+    dialog.setWindowTitle(QObject::tr("Send to AI?"));
     dialog.resize(720, 560);
     auto *layout = new QVBoxLayout(&dialog);
 
     auto *intro = new QLabel(
-        QObject::tr("CP Editor will send <b>only the text below</b> to Google Gemini (<code>%1</code>) with your "
-                    "API key. You can edit it first. Your code and your files are not sent unless they are "
+        QObject::tr("CP Editor will send <b>only the text below</b> to <code>%1</code> with your API key. You can "
+                    "edit it first. Your code and your files are not sent unless they are "
                     "in this text.")
             .arg(model.toHtmlEscaped()),
         &dialog);
@@ -82,33 +82,33 @@ AiPermission askAiPermission(QWidget *parent, const QString &model, const QStrin
     return result;
 }
 
-bool setAiKey(QWidget *parent)
+bool setAiKey(QWidget *parent, const QString &provider)
 {
+    const auto &info = Util::aiProvider(provider);
     bool ok = false;
     const QString key = QInputDialog::getText(
-        parent, QObject::tr("Gemini API key"),
-        QObject::tr("Paste your free Gemini API key.\n\n"
-                    "Get it at aistudio.google.com > Get API key > Create API key (sign in with your Google "
-                    "account; no card needed).\n\n"
+        parent, QObject::tr("%1 API key").arg(info.name),
+        QObject::tr("Paste your %1 API key.\n\nGet it at %2\n\n"
                     "It is kept in your Mac's Keychain, so you do not need to paste it again after a restart.\n"
-                    "macOS may ask once to let CP Editor read it: click \"Always Allow\"."),
+                    "macOS may ask once to let CP Editor read it: click \"Always Allow\".")
+            .arg(info.name, info.keyUrl),
         QLineEdit::Password, QString(), &ok);
     if (!ok || key.trimmed().isEmpty())
         return false;
-    if (!Util::saveAiKey(key))
+    if (!Util::saveAiKey(provider, key))
     {
-        QMessageBox::warning(parent, QObject::tr("Gemini API key"),
+        QMessageBox::warning(parent, QObject::tr("API key"),
                              QObject::tr("The key could not be saved in the Keychain (only possible on macOS)."));
         return false;
     }
     return true;
 }
 
-QString aiKey(QWidget *parent)
+QString aiKey(QWidget *parent, const QString &provider)
 {
-    QString key = Util::loadAiKey();
-    if (key.isEmpty() && setAiKey(parent))
-        key = Util::loadAiKey();
+    QString key = Util::loadAiKey(provider);
+    if (key.isEmpty() && setAiKey(parent, provider))
+        key = Util::loadAiKey(provider);
     return key;
 }
 
@@ -118,7 +118,7 @@ bool reviewAiCode(QWidget *parent, const QString &title, const QString &code)
     dialog.setWindowTitle(title);
     dialog.resize(760, 600);
     auto *layout = new QVBoxLayout(&dialog);
-    auto *note = new QLabel(QObject::tr("This code came from Gemini. It runs in a macOS sandbox: no internet, no "
+    auto *note = new QLabel(QObject::tr("This code came from the AI. It runs in a macOS sandbox: no internet, no "
                                         "access to your files, with a time limit."),
                             &dialog);
     note->setWordWrap(true);

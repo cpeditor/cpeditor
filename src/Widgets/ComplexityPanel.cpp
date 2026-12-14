@@ -720,7 +720,7 @@ ComplexityPanel::ComplexityPanel(std::function<Context()> contextProvider, QWidg
     stopButton = new QPushButton(tr("Stop"), this);
     stopButton->setEnabled(false);
     aiButton = new QPushButton(tr("Explain with AI"), this);
-    aiButton->setToolTip(tr("Sends your code and the measurements to Gemini"));
+    aiButton->setToolTip(tr("Sends your code and the measurements to the AI chosen in Preferences > Extensions > AI"));
     controls->addWidget(analyseButton);
     controls->addWidget(stopButton);
     controls->addWidget(aiButton);
@@ -1113,15 +1113,16 @@ void ComplexityPanel::explainWithAi()
                 .arg(ctx.memoryLimitMb)
                 .arg(ctx.code);
 
-    const QString model = SettingsHelper::getTestGeneratorModel();
-    if (SettingsHelper::isTestGeneratorAskBeforeSending())
+    const QString provider = Util::currentAiProvider();
+    const QString model = Util::currentAiModel(provider);
+    if (SettingsHelper::isAIAskBeforeSending())
     {
         const auto permission = askAiPermission(this, model, text, QByteArray());
         if (!permission.allowed)
             return;
         text = permission.text;
     }
-    const QString key = aiKey(this);
+    const QString key = aiKey(this, provider);
     if (key.isEmpty())
         return;
 
@@ -1129,8 +1130,9 @@ void ComplexityPanel::explainWithAi()
     setRunning(true);
     progress->setRange(0, 0);
     aiText->setVisible(true);
-    aiText->setPlainText(tr("Asking Gemini (%1)...").arg(model));
+    aiText->setPlainText(tr("Asking %1 (%2)...").arg(provider, model));
     Util::AiRequest request;
+    request.provider = provider;
     request.key = key;
     request.model = model;
     request.reasoningEffort = "low";

@@ -10,6 +10,7 @@
  */
 
 #include "Widgets/TestGeneratorDialog.hpp"
+#include "Settings/SettingsManager.hpp"
 #include "Util/AiClient.hpp"
 #include "Util/MacTextExtract.hpp"
 #include "Util/ProgramRunner.hpp"
@@ -17,6 +18,7 @@
 #include "generated/SettingsHelper.hpp"
 #include <QBuffer>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDesktopServices>
 #include <QDir>
@@ -26,6 +28,7 @@
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QLabel>
@@ -39,8 +42,11 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QSet>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QStandardPaths>
+#include <QTabWidget>
+#include <QTextBrowser>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -168,7 +174,7 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     : QDialog(parent), ctx(std::move(context))
 {
     setWindowTitle(tr("Generate Tests") + (ctx.problemName.isEmpty() ? QString() : " - " + ctx.problemName));
-    resize(640, 720);
+    resize(680, 860);
 
     QStringList inputs;
     for (const auto &input : ctx.sampleInputs)
@@ -178,28 +184,26 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     }
     format = Util::inferFormat(inputs);
     guessed = Util::guessConstraints(format, inputs);
-    const bool aiEnabled = SettingsHelper::isTestGeneratorUseGitHubAI();
-
     auto *layout = new QVBoxLayout(this);
+    tabs = new QTabWidget(this);
+    layout->addWidget(tabs, 1);
 
-    formatLabel = new QLabel(this);
+    // ---- Local tab: everything on this Mac
+    auto *localTab = new QWidget(tabs);
+    auto *localLayout = new QVBoxLayout(localTab);
+    formatLabel = new QLabel(localTab);
     formatLabel->setWordWrap(true);
     formatLabel->setTextFormat(Qt::RichText);
     if (format.isValid())
         formatLabel->setText(tr("<b>Input format:</b> %1").arg(format.describe().toHtmlEscaped()));
     else if (inputs.isEmpty())
-        formatLabel->setText(tr("<b>No sample input.</b> Add a sample test first%1.")
-                                 .arg(aiEnabled ? tr(", or use the Gemini generator") : QString()));
+        formatLabel->setText(tr("<b>No sample input.</b> Add a sample test first, or use the AI tab."));
     else
-        formatLabel->setText(tr("<b>The input format could not be worked out from the samples.</b>%1")
-                                 .arg(aiEnabled ? tr(" Use the Gemini generator.")
-                                                : tr(" Turn on Gemini in Preferences > Test Generator for a "
-                                                     "smart generator.")));
-    layout->addWidget(formatLabel);
+        formatLabel->setText(tr("<b>The input format could not be worked out from the samples.</b> Use the AI tab."));
+    localLayout->addWidget(formatLabel);
 
-    // Constraints
     auto *constraintsGroup =
-        new QGroupBox(tr("Constraints (from the samples: check them against the statement)"), this);
+        new QGroupBox(tr("Constraints (from the samples: check them against the statement)"), localTab);
     auto *scroll = new QScrollArea(constraintsGroup);
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -213,9 +217,182 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     hint->setStyleSheet("color: gray;");
     constraintsLayout->addWidget(hint);
     constraintsGroup->setEnabled(format.isValid());
-    layout->addWidget(constraintsGroup, 1);
+    localLayout->addWidget(constraintsGroup, 1);
 
-    // Kinds of tests
+    auto *localForm = new QFormLayout();
+    localExpected = new QComboBox(localTab);
+    localExpected->addItem(tr("My current code (not checked: copies its output)"), "mine");
+    localExpected->addItem(tr("Leave empty"), "none");
+    localForm->addRow(tr("Expected output from:"), localExpected);
+    localLayout->addLayout(localForm);
+    tabs->addTab(localTab, tr("Local"));
+
+    // ---- AI tab: a reference solution (checked on the samples) and a smart generator
+    auto *aiTab = new QWidget(tabs);
+    auto *aiLayout = new QVBoxLayout(aiTab);
+    auto *aiForm = new QFormLayout();
+
+    auto *providerRow = new QHBoxLayout();
+    providerBox = new QComboBox(aiTab);
+    for (const auto &provider : Util::aiProviders())
+        providerBox->addItem(provider.name, provider.id);
+    providerBox->setCurrentIndex(std::max(0, providerBox->findData(Util::currentAiProvider())));
+    modelBox = new QComboBox(aiTab);
+    modelBox->setEditable(true);
+    modelBox->setMinimumWidth(200);
+    modelBox->setToolTip(tr("Type any model name, or click ↻ to list the models of your key"));
+    auto *refreshModels = new QPushButton(QString::fromUtf8("↻"), aiTab);
+    refreshModels->setToolTip(tr("List the models this key can use"));
+    refreshModels->setMaximumWidth(36);
+    providerRow->addWidget(providerBox);
+    providerRow->addWidget(modelBox, 1);
+    providerRow->addWidget(refreshModels);
+    aiForm->addRow(tr("AI:"), providerRow);
+
+    auto *keyRow = new QHBoxLayout();
+    keyStatus = new QLabel(aiTab);
+    keyStatus->setOpenExternalLinks(true);
+    keyStatus->setTextFormat(Qt::RichText);
+    auto *setKey = new QPushButton(tr("Set Key..."), aiTab);
+    auto *forgetKey = new QPushButton(tr("Forget Key"), aiTab);
+    keyRow->addWidget(keyStatus, 1);
+    keyRow->addWidget(setKey);
+    keyRow->addWidget(forgetKey);
+    aiForm->addRow(tr("API key:"), keyRow);
+    aiLayout->addLayout(aiForm);
+
+    aiLayout->addWidget(new QLabel(tr("Statement (sent to the AI; edit it if needed):"), aiTab));
+    statementEdit = new QPlainTextEdit(ctx.statement.trimmed(), aiTab);
+    statementEdit->setPlaceholderText(tr("Paste the problem statement here, or attach a photo of it."));
+    statementEdit->setMinimumHeight(90);
+    aiLayout->addWidget(statementEdit, 1);
+
+    auto *photoRow = new QHBoxLayout();
+    auto *attachPhoto = new QPushButton(tr("Attach Photo..."), aiTab);
+    auto *pastePhoto = new QPushButton(tr("Paste Photo"), aiTab);
+    pastePhoto->setToolTip(tr("Paste a screenshot you copied (Cmd+Ctrl+Shift+4)"));
+    auto *removePhoto = new QPushButton(tr("Remove"), aiTab);
+    photoLabel = new QLabel(aiTab);
+    photoLabel->setStyleSheet("color: gray;");
+    photoRow->addWidget(attachPhoto);
+    photoRow->addWidget(pastePhoto);
+    photoRow->addWidget(removePhoto);
+    photoRow->addWidget(photoLabel, 1);
+    aiLayout->addLayout(photoRow);
+
+    auto *aiOptions = new QFormLayout();
+    aiInputs = new QComboBox(aiTab);
+    aiInputs->addItem(tr("AI generator program (trees, permutations, graphs...; runs here, sandboxed)"), "ai");
+    aiInputs->addItem(tr("Built-in generator (constraints from the Local tab)"), "local");
+    aiOptions->addRow(tr("Inputs from:"), aiInputs);
+    aiOptions->addRow(tr("Expected output:"),
+                      new QLabel(tr("the AI's solution, used only if it passes every sample"), aiTab));
+    aiLayout->addLayout(aiOptions);
+
+    // Ask a question (with the photo)
+    auto *askGroup = new QGroupBox(tr("Ask the AI"), aiTab);
+    auto *askLayout = new QVBoxLayout(askGroup);
+    auto *askRow = new QHBoxLayout();
+    questionEdit = new QLineEdit(askGroup);
+    questionEdit->setPlaceholderText(tr("e.g. What are the edge cases? Explain the sample. Why is my code wrong?"));
+    askButton = new QPushButton(tr("Ask"), askGroup);
+    askRow->addWidget(questionEdit, 1);
+    askRow->addWidget(askButton);
+    askLayout->addLayout(askRow);
+    auto *includeRow = new QHBoxLayout();
+    includeStatement = new QCheckBox(tr("statement"), askGroup);
+    includeStatement->setChecked(true);
+    includePhoto = new QCheckBox(tr("photo"), askGroup);
+    includePhoto->setChecked(true);
+    includeCode = new QCheckBox(tr("my code"), askGroup);
+    includeRow->addWidget(new QLabel(tr("Send:"), askGroup));
+    includeRow->addWidget(includeStatement);
+    includeRow->addWidget(includePhoto);
+    includeRow->addWidget(includeCode);
+    includeRow->addStretch();
+    askLayout->addLayout(includeRow);
+    answerView = new QTextBrowser(askGroup);
+    answerView->setOpenExternalLinks(true);
+    answerView->setVisible(false);
+    answerView->setMinimumHeight(140);
+    askLayout->addWidget(answerView, 1);
+    aiLayout->addWidget(askGroup, 1);
+    tabs->addTab(aiTab, tr("AI"));
+
+    connect(providerBox, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] {
+        SettingsManager::set("AI/Provider", provider());
+        loadModels();
+        updateKeyStatus();
+    });
+    connect(modelBox, &QComboBox::currentTextChanged, this, [this](const QString &model) {
+        if (!model.trimmed().isEmpty())
+            Util::setCurrentAiModel(provider(), model.trimmed());
+    });
+    connect(refreshModels, &QPushButton::clicked, this, [this] {
+        const QString key = aiKey(this, provider());
+        updateKeyStatus();
+        if (key.isEmpty())
+            return;
+        log(tr("Listing the models of %1...").arg(provider()));
+        const QStringList models = Util::listAiModels(provider(), key);
+        if (models.isEmpty())
+        {
+            log(tr("Could not list the models (check the key and the internet)."));
+            return;
+        }
+        const QString current = modelBox->currentText();
+        modelBox->clear();
+        modelBox->addItems(models);
+        modelBox->setCurrentText(models.contains(current) ? current : Util::pickAiModel(provider(), models, false));
+        log(tr("%1 models found.").arg(models.size()));
+    });
+    connect(setKey, &QPushButton::clicked, this, [this] {
+        if (setAiKey(this, provider()))
+            log(tr("The %1 key is saved in your Keychain.").arg(provider()));
+        updateKeyStatus();
+    });
+    connect(forgetKey, &QPushButton::clicked, this, [this] {
+        Util::removeAiKey(provider());
+        log(tr("The %1 key was removed from your Keychain.").arg(provider()));
+        updateKeyStatus();
+    });
+    connect(attachPhoto, &QPushButton::clicked, this, [this] {
+        const QString file = QFileDialog::getOpenFileName(this, tr("Attach Photo"), QString(),
+                                                          tr("Pictures and PDFs (*.png *.jpg *.jpeg *.heic *.pdf)"));
+        if (!file.isEmpty())
+        {
+            photoFile = file;
+            photo.clear();
+            loadPhoto();
+        }
+    });
+    connect(pastePhoto, &QPushButton::clicked, this, [this] {
+        const QImage image = QGuiApplication::clipboard()->image();
+        if (image.isNull())
+        {
+            log(tr("There is no picture on the clipboard."));
+            return;
+        }
+        photoFile.clear();
+        photo = pngOf(image);
+        updatePhotoLabel(tr("pasted screenshot"));
+    });
+    connect(removePhoto, &QPushButton::clicked, this, [this] {
+        photoFile.clear();
+        photo.clear();
+        updatePhotoLabel(QString());
+    });
+    connect(askButton, &QPushButton::clicked, this, [this] { ask(); });
+    connect(questionEdit, &QLineEdit::returnPressed, this, [this] { ask(); });
+
+    photoFile = ctx.statementFile;
+    updatePhotoLabel(photoFile.isEmpty() ? QString() : QFileInfo(photoFile).fileName());
+    loadModels();
+    const bool hasKey = updateKeyStatus();
+    // The AI tab when you have a key (or the samples cannot be read), otherwise Local
+    tabs->setCurrentIndex(!format.isValid() || hasKey ? 1 : 0);
+
+    // ---- Shared: kinds of tests, number, where to save
     auto *kindsGroup = new QGroupBox(tr("Kinds of tests"), this);
     auto *kindsLayout = new QGridLayout(kindsGroup);
     int k = 0;
@@ -233,51 +410,11 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     }
     layout->addWidget(kindsGroup);
 
-    // Options
     auto *options = new QFormLayout();
     countBox = new QSpinBox(this);
     countBox->setRange(1, 100);
     countBox->setValue(SettingsHelper::getTestGeneratorCount());
     options->addRow(tr("Number of tests:"), countBox);
-
-    inputSource = new QComboBox(this);
-    inputSource->addItem(tr("Built-in generator (on this Mac)"), "local");
-    if (aiEnabled)
-        inputSource->addItem(tr("Gemini generator program (runs on this Mac, sandboxed)"), "ai");
-    if (!format.isValid() && aiEnabled)
-        inputSource->setCurrentIndex(1);
-    options->addRow(tr("Inputs from:"), inputSource);
-
-    expectedSource = new QComboBox(this);
-    if (aiEnabled)
-        expectedSource->addItem(tr("Gemini reference solution (must pass the samples)"), "ai");
-    expectedSource->addItem(tr("My current code (not checked: copies its output)"), "mine");
-    expectedSource->addItem(tr("Leave empty"), "none");
-    if (!aiEnabled)
-        expectedSource->setCurrentIndex(1);
-    options->addRow(tr("Expected output from:"), expectedSource);
-
-    if (aiEnabled)
-    {
-        auto *tokenRow = new QHBoxLayout();
-        auto *modelLabel = new QLabel(tr("Model: %1").arg(SettingsHelper::getTestGeneratorModel()), this);
-        modelLabel->setToolTip(tr("Change it in Preferences > Extensions > Test Generator"));
-        auto *setToken = new QPushButton(tr("Set Gemini Key..."), this);
-        auto *forgetToken = new QPushButton(tr("Forget Key"), this);
-        connect(setToken, &QPushButton::clicked, this, [this] {
-            if (setAiKey(this))
-                log(tr("The Gemini API key is saved in your Keychain."));
-        });
-        connect(forgetToken, &QPushButton::clicked, this, [this] {
-            Util::removeAiKey();
-            log(tr("The Gemini API key was removed from your Keychain."));
-        });
-        tokenRow->addWidget(modelLabel);
-        tokenRow->addStretch();
-        tokenRow->addWidget(setToken);
-        tokenRow->addWidget(forgetToken);
-        options->addRow(tr("Gemini:"), tokenRow);
-    }
 
     destination = new QComboBox(this);
     destination->addItem(tr("Test cases panel"), "panel");
@@ -364,6 +501,153 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     buttons->addWidget(stopButton);
     buttons->addWidget(closeButton);
     layout->addLayout(buttons);
+}
+
+QString TestGeneratorDialog::provider() const
+{
+    return providerBox->currentData().toString();
+}
+
+bool TestGeneratorDialog::inputsFromAi() const
+{
+    return tabs->currentIndex() == 1 && aiInputs->currentData().toString() == "ai";
+}
+
+QString TestGeneratorDialog::expectedFrom() const
+{
+    return tabs->currentIndex() == 1 ? QString("ai") : localExpected->currentData().toString();
+}
+
+void TestGeneratorDialog::loadModels()
+{
+    const QSignalBlocker blocker(modelBox);
+    const QString current = Util::currentAiModel(provider());
+    modelBox->clear();
+    modelBox->addItem(current);
+    const QString fallback = Util::aiProvider(provider()).defaultModel;
+    if (fallback != current)
+        modelBox->addItem(fallback);
+    modelBox->setCurrentText(current);
+}
+
+bool TestGeneratorDialog::updateKeyStatus()
+{
+    const auto &info = Util::aiProvider(provider());
+    const bool has = !Util::loadAiKey(info.id).isEmpty();
+    keyStatus->setText(has ? tr("Saved in your Keychain")
+                           : tr("No key yet: <a href=\"%1\">get a free key</a>").arg(info.keyUrl));
+    return has;
+}
+
+QByteArray TestGeneratorDialog::pngOf(QImage image)
+{
+    // Big enough to read small text, small enough to send quickly
+    if (image.width() > 1600)
+        image = image.scaledToWidth(1600, Qt::SmoothTransformation);
+    if (image.height() > 4000)
+        image = image.scaledToHeight(4000, Qt::SmoothTransformation);
+    QByteArray png;
+    QBuffer buffer(&png);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return png;
+}
+
+void TestGeneratorDialog::loadPhoto()
+{
+    if (!photo.isEmpty() || photoFile.isEmpty() || !QFileInfo::exists(photoFile))
+        return;
+    QString error;
+    if (photoFile.endsWith(".pdf", Qt::CaseInsensitive))
+    {
+        if (!Util::renderPdfPage(photoFile, 0, 1400, &photo, &error))
+            log(tr("Could not read the PDF page: %1").arg(error));
+    }
+    else
+    {
+        const QImage image(photoFile);
+        if (image.isNull())
+            log(tr("Could not read the picture %1.").arg(QFileInfo(photoFile).fileName()));
+        else
+            photo = pngOf(image);
+    }
+    updatePhotoLabel(QFileInfo(photoFile).fileName());
+}
+
+void TestGeneratorDialog::updatePhotoLabel(const QString &name)
+{
+    if (name.isEmpty())
+        photoLabel->setText(tr("no photo"));
+    else if (photo.isEmpty())
+        photoLabel->setText(tr("photo: %1").arg(name));
+    else
+        photoLabel->setText(tr("photo: %1 (%2)").arg(name, bytesText(photo.size())));
+}
+
+void TestGeneratorDialog::ask()
+{
+    const QString question = questionEdit->text().trimmed();
+    if (running || question.isEmpty())
+        return;
+
+    QString text = question + "\n";
+    const QString statement = statementEdit->toPlainText().trimmed();
+    if (includeStatement->isChecked() && !statement.isEmpty())
+        text += "\nProblem statement:\n" + statement.left(12000) + "\n";
+    if (includeStatement->isChecked() && !ctx.sampleInputs.isEmpty())
+        text += "\n" + sampleBlock(ctx.sampleInputs, ctx.sampleOutputs);
+    if (includeCode->isChecked() && !ctx.userCode.trimmed().isEmpty())
+        text += "\nMy code:\n```cpp\n" + ctx.userCode + "\n```\n";
+    QByteArray image;
+    if (includePhoto->isChecked())
+    {
+        loadPhoto();
+        image = photo;
+    }
+
+    const QString provider = this->provider();
+    const QString model = modelBox->currentText().trimmed().isEmpty() ? Util::aiProvider(provider).defaultModel
+                                                                      : modelBox->currentText().trimmed();
+    if (SettingsHelper::isAIAskBeforeSending())
+    {
+        const auto permission = askAiPermission(this, model, text, image);
+        if (!permission.allowed)
+            return;
+        text = permission.text;
+        if (!permission.sendImage)
+            image.clear();
+    }
+    const QString key = aiKey(this, provider);
+    updateKeyStatus();
+    if (key.isEmpty())
+        return;
+
+    setRunning(true);
+    progress->setRange(0, 0);
+    answerView->setVisible(true);
+    answerView->setPlainText(tr("Asking %1 (%2)...").arg(provider, model));
+    Util::AiRequest request;
+    request.provider = provider;
+    request.key = key;
+    request.model = model;
+    request.system = "You are an expert competitive programmer and a patient teacher. Answer the question clearly "
+                     "and briefly, in Markdown. Use C++ for code.";
+    request.user = text;
+    request.imagePng = image;
+    request.reasoningEffort = "medium";
+    request.cancelled = [this] { return stopRequested; };
+    const auto reply = Util::askAI(request);
+    if (reply.ok)
+        answerView->setMarkdown(reply.text);
+    else
+        answerView->setPlainText(reply.error);
+    if (reply.unauthorized)
+    {
+        Util::removeAiKey(provider);
+        updateKeyStatus();
+    }
+    progress->setRange(0, 1);
+    setRunning(false);
 }
 
 void TestGeneratorDialog::reject()
@@ -563,6 +847,7 @@ void TestGeneratorDialog::setRunning(bool on)
     running = on;
     stopRequested = false;
     generateButton->setEnabled(!on);
+    askButton->setEnabled(!on);
     stopButton->setEnabled(on);
     if (!on)
         progress->setRange(0, std::max(1, progress->maximum()));
@@ -636,9 +921,10 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
     QString text;
     if (!ctx.problemName.isEmpty())
         text += "Problem: " + ctx.problemName + "\n\n";
-    if (!ctx.statement.trimmed().isEmpty())
+    const QString statement = statementEdit->toPlainText().trimmed();
+    if (!statement.isEmpty())
     {
-        text += "Statement:\n" + ctx.statement.trimmed().left(12000) + "\n\n";
+        text += "Statement:\n" + statement.left(12000) + "\n\n";
     }
     else
     {
@@ -661,37 +947,18 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
     text += sampleBlock(ctx.sampleInputs, ctx.sampleOutputs);
     text += QString("Time limit: %1 ms.\n").arg(ctx.timeLimitMs);
 
-    QByteArray image;
-    const QString picture = ctx.statementFile;
-    if (!picture.isEmpty() && QFileInfo::exists(picture))
-    {
-        QString error;
-        if (picture.endsWith(".pdf", Qt::CaseInsensitive))
-        {
-            Util::renderPdfPage(picture, 0, 1400, &image, &error);
-        }
-        else
-        {
-            QImage img(picture);
-            if (!img.isNull())
-            {
-                if (img.width() > 1400)
-                    img = img.scaledToWidth(1400, Qt::SmoothTransformation);
-                QBuffer buffer(&image);
-                buffer.open(QIODevice::WriteOnly);
-                img.save(&buffer, "PNG");
-            }
-        }
-    }
+    loadPhoto();
+    const QByteArray image = photo;
 
-    QString model = SettingsHelper::getTestGeneratorModel().trimmed();
+    QString provider = this->provider();
+    QString model = modelBox->currentText().trimmed();
     if (model.isEmpty())
-        model = "gemini-3.8-flash";
+        model = Util::aiProvider(provider).defaultModel;
     AiPermission permission;
     permission.text = text;
     permission.sendImage = !image.isEmpty();
     permission.allowRetries = true;
-    if (SettingsHelper::isTestGeneratorAskBeforeSending())
+    if (SettingsHelper::isAIAskBeforeSending())
     {
         permission = askAiPermission(this, model, text, image,
                                      tr("If the solution fails a sample, ask again automatically up to 3 times "
@@ -699,30 +966,50 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (!permission.allowed)
             return tr("Cancelled: nothing was sent.");
     }
-    const QString key = aiKey(this);
+    QString key = aiKey(this, provider);
+    updateKeyStatus();
     if (key.isEmpty())
-        return tr("No Gemini API key: nothing was sent.");
+        return tr("No %1 API key: nothing was sent.").arg(provider);
 
     QStringList models; // filled only when needed
-    auto switchModel = [&](bool lite) -> bool {
+    auto switchModel = [&](bool lighter) -> bool {
         if (models.isEmpty())
-            models = Util::listAiModels(key);
-        const QString other = Util::pickAiModel(models, lite);
+            models = Util::listAiModels(provider, key);
+        const QString other = Util::pickAiModel(provider, models, lighter);
         if (other.isEmpty() || other == model)
             return false;
         log(tr("Switching to %1.").arg(other));
         model = other;
         return true;
     };
+    // Another service you have a key for (when the free limit of this one is used up)
+    auto switchProvider = [&]() -> bool {
+        if (!SettingsHelper::isAIUseAnotherProviderWhenLimited())
+            return false;
+        for (const auto &other : Util::aiProviders())
+        {
+            const QString otherKey = Util::loadAiKey(other.id);
+            if (other.id == provider || otherKey.isEmpty())
+                continue;
+            log(tr("Switching to %1.").arg(other.name));
+            provider = other.id;
+            key = otherKey;
+            model = Util::currentAiModel(provider);
+            models.clear();
+            return true;
+        }
+        return false;
+    };
 
     QString extra;
-    const bool needReference = expectedSource->currentData().toString() == "ai";
+    const bool needReference = expectedFrom() == "ai";
     int switches = 0;
     for (int attempt = 0; attempt < 4; ++attempt)
     {
-        log(attempt == 0 ? tr("Sending the statement and samples to Gemini (%1)...").arg(model)
-                         : tr("Asking Gemini again (%1 of 3)...").arg(attempt));
+        log(attempt == 0 ? tr("Sending the statement and samples to %1 (%2)...").arg(provider, model)
+                         : tr("Asking %1 again (%2 of 3)...").arg(provider).arg(attempt));
         Util::AiRequest request;
+        request.provider = provider;
         request.key = key;
         request.model = model;
         request.system = SYSTEM_PROMPT;
@@ -743,16 +1030,16 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         // An old model name: use the newest Flash and remember it
         if (reply.modelMissing && switches < 2 && switchModel(false))
         {
-            SettingsHelper::setTestGeneratorModel(model);
+            Util::setCurrentAiModel(provider, model);
             ++switches;
             --attempt;
             continue;
         }
-        // The free limit of this model: try Flash-Lite, which has its own limit
-        if (reply.rateLimited && SettingsHelper::isTestGeneratorFallbackToMini() && switches < 2)
+        // The free limit: a lighter model (its own limit), then another service you have a key for
+        if (reply.rateLimited && switches < 3)
         {
-            log(reply.error);
-            if (switchModel(true))
+            log(reply.error.left(300));
+            if (switchModel(true) || switchProvider())
             {
                 ++switches;
                 --attempt;
@@ -760,7 +1047,10 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
             }
         }
         if (reply.unauthorized)
-            Util::removeAiKey(); // ask for a new key next time
+        {
+            Util::removeAiKey(provider); // ask for a new key next time
+            updateKeyStatus();
+        }
         if (!reply.ok)
             return reply.error;
 
@@ -771,9 +1061,9 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (!needReference)
             return QString();
         if (reference->isEmpty())
-            return tr("Gemini did not send a reference solution.");
+            return tr("The AI did not send a reference solution.");
 
-        if (SettingsHelper::isTestGeneratorShowAICode() && isVisible() &&
+        if (SettingsHelper::isAIShowCodeBeforeRunning() && isVisible() &&
             !reviewAiCode(this, tr("Reference solution"), *reference))
             return tr("Cancelled: the AI's code was not run.");
         QString binary;
@@ -839,8 +1129,8 @@ void TestGeneratorDialog::generateTests()
     }
     SettingsHelper::setTestGeneratorCount(countBox->value());
 
-    const bool aiInputs = inputSource->currentData().toString() == "ai";
-    const QString expectedFrom = expectedSource->currentData().toString();
+    const bool aiInputs = inputsFromAi();
+    const QString expectedFrom = this->expectedFrom();
     Util::Constraints constraints;
     if (!aiInputs)
     {
@@ -892,11 +1182,11 @@ void TestGeneratorDialog::generateTests()
         {
             if (generator.isEmpty())
             {
-                log(tr("Gemini did not send a generator."));
+                log(tr("The AI did not send a generator."));
                 setRunning(false);
                 return;
             }
-            if (SettingsHelper::isTestGeneratorShowAICode() && !reviewAiCode(this, tr("Input generator"), generator))
+            if (SettingsHelper::isAIShowCodeBeforeRunning() && !reviewAiCode(this, tr("Input generator"), generator))
             {
                 log(tr("Cancelled: the AI's code was not run."));
                 setRunning(false);

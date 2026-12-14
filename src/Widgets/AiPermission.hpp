@@ -35,11 +35,12 @@ struct AiPermission
 AiPermission askAiPermission(QWidget *parent, const QString &model, const QString &text, const QByteArray &image,
                              const QString &retriesNote = QString());
 
-// The Gemini API key from the Keychain; asks for it (once) when there is none. Empty when the user cancels.
-QString aiKey(QWidget *parent);
+// The API key of the provider (Gemini, Groq...) from the Keychain; asks for it when there is none.
+// Empty when the user cancels.
+QString aiKey(QWidget *parent, const QString &provider);
 
 // Asks for a new key and keeps it in the Keychain
-bool setAiKey(QWidget *parent);
+bool setAiKey(QWidget *parent, const QString &provider);
 
 // Shows code from the AI; returns true when the user clicks Run
 bool reviewAiCode(QWidget *parent, const QString &title, const QString &code);

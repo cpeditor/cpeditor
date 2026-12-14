@@ -13,21 +13,40 @@
 #define UTIL_AICLIENT_HPP
 
 #include <QByteArray>
+#include <QList>
 #include <QString>
 #include <QStringList>
 #include <functional>
 
 namespace Util
 {
-// Google Gemini API (free tier with a key from Google AI Studio), through its OpenAI-compatible endpoint
+// An AI service you have an API key for
+struct AiProvider
+{
+    QString id;           // "Gemini", "Groq", "OpenAI", "Claude" (also the value of the AI/Provider setting)
+    QString name;         // shown to you
+    QString keyUrl;       // where to get a key
+    QString defaultModel; // a good model for code
+    QString visionModel;  // used when a photo is sent and the chosen model cannot read pictures (empty: same)
+};
+
+const QList<AiProvider> &aiProviders();
+const AiProvider &aiProvider(const QString &id); // unknown ids give Gemini
+
+// The provider and model chosen in Preferences > Extensions > AI
+QString currentAiProvider();
+QString currentAiModel(const QString &provider);
+void setCurrentAiModel(const QString &provider, const QString &model);
+
 struct AiRequest
 {
+    QString provider;
     QString key;
-    QString model; // e.g. "gemini-3.8-flash"
+    QString model;
     QString system;
     QString user;
-    QByteArray imagePng;     // optional picture of the statement (PDF page or screenshot)
-    QString reasoningEffort; // "low", "medium", "high" or empty
+    QByteArray imagePng;     // optional photo (statement screenshot, PDF page)
+    QString reasoningEffort; // "low", "medium", "high"; only sent to models that support it
     std::function<bool()> cancelled;
 };
 
@@ -35,7 +54,7 @@ struct AiReply
 {
     bool ok = false;
     bool rateLimited = false;  // the free limit was reached (HTTP 429)
-    bool unauthorized = false; // the key is wrong or was deleted (HTTP 400 / 401 / 403 about the key)
+    bool unauthorized = false; // the key is wrong or was deleted
     bool modelMissing = false; // this model name does not exist (any more)
     bool cancelled = false;
     QString text;
@@ -44,19 +63,19 @@ struct AiReply
 
 AiReply askAI(const AiRequest &request);
 
-// The Gemini models this key can use (names like "gemini-3.8-flash"), newest first. Empty on errors.
-QStringList listAiModels(const QString &key);
+// The models this key can use, as the service lists them. Empty on errors.
+QStringList listAiModels(const QString &provider, const QString &key);
 
-// The best model from the list: the newest Flash (lite = the newest Flash-Lite), or empty
-QString pickAiModel(const QStringList &models, bool lite);
+// A good replacement from the list when a model is retired or its free limit is reached (lighter = a faster one)
+QString pickAiModel(const QString &provider, const QStringList &models, bool lighter);
 
 // The code of the ```cpp block whose first lines contain marker (e.g. "REFERENCE"); the first block if marker is empty
 QString codeBlock(const QString &reply, const QString &marker = QString());
 
-// The API key kept in the macOS Keychain
-QString loadAiKey();
-bool saveAiKey(const QString &key);
-bool removeAiKey();
+// API keys, one per provider, kept in the macOS Keychain
+QString loadAiKey(const QString &provider);
+bool saveAiKey(const QString &provider, const QString &key);
+bool removeAiKey(const QString &provider);
 } // namespace Util
 
 #endif // UTIL_AICLIENT_HPP
