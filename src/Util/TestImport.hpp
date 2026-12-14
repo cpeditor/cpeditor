@@ -24,6 +24,8 @@ struct ImportedTests
     QList<QPair<QString, QString>> tests; // (input, expected output)
     QString error;                        // why nothing could be imported
     QString note;                         // extra information for the user
+    QString statement;                    // PDFs and text files: the text, for the test generator
+    QString statementFile;                // PDFs and images: the file a picture of the statement comes from
 };
 
 /**

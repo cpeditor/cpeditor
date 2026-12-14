@@ -27,6 +27,27 @@ bool extractImageText(const QString & /*path*/, QList<TextLine> * /*lines*/, QSt
     *error = QStringLiteral("Reading images is only available on macOS.");
     return false;
 }
+bool renderPdfPage(const QString & /*path*/, int /*page*/, int /*maxWidth*/, QByteArray * /*png*/, QString *error)
+{
+    *error = QStringLiteral("Reading PDFs is only available on macOS.");
+    return false;
+}
+
+QString keychainGet(const QString & /*service*/, const QString & /*account*/)
+{
+    return QString();
+}
+
+bool keychainSet(const QString & /*service*/, const QString & /*account*/, const QString & /*secret*/)
+{
+    return false;
+}
+
+bool keychainRemove(const QString & /*service*/, const QString & /*account*/)
+{
+    return false;
+}
+
 PowerActivity::PowerActivity(const char * /*reason*/)
 {
 }

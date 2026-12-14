@@ -12,6 +12,7 @@
 #ifndef UTIL_MACTEXTEXTRACT_HPP
 #define UTIL_MACTEXTEXTRACT_HPP
 
+#include <QByteArray>
 #include <QList>
 #include <QPair>
 #include <QString>
@@ -42,6 +43,16 @@ bool extractPdfText(const QString &path, QString *fullText, QList<QPair<QString,
  * Recognises the text in an image (PNG, JPG...) with the macOS Vision framework.
  */
 bool extractImageText(const QString &path, QList<TextLine> *lines, QString *error);
+
+/**
+ * Renders one page (0-based) of a PDF as a PNG, at most maxWidth pixels wide (for sending a statement picture).
+ */
+bool renderPdfPage(const QString &path, int page, int maxWidth, QByteArray *png, QString *error);
+
+// A secret kept in the macOS Keychain (login keychain, this Mac only). Empty / false on other systems.
+QString keychainGet(const QString &service, const QString &account);
+bool keychainSet(const QString &service, const QString &account, const QString &secret);
+bool keychainRemove(const QString &service, const QString &account);
 
 /**
  * While an object of this class exists, macOS keeps CP Editor at full speed even in the background

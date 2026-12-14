@@ -82,8 +82,13 @@ TestCases::TestCases(MessageLogger *logger, QWidget *parent) : QWidget(parent), 
     });
     importButton->setMenu(importMenu);
 
+    generateButton = new QPushButton(tr("Generate Tests"));
+    generateButton->setToolTip(tr("Make more tests from the samples: smallest, largest, sorted, random..."));
+    connect(generateButton, &QPushButton::clicked, this, &TestCases::generateRequested);
+
     titleLayout->addWidget(addButton);
     titleLayout->addWidget(importButton);
+    titleLayout->addWidget(generateButton);
     titleLayout->addWidget(moreButton);
     checkerLayout->addWidget(checkerLabel);
     checkerLayout->addWidget(checkerComboBox);
@@ -346,6 +351,7 @@ void TestCases::applyImportMode()
     const bool on = SettingsHelper::isTestImportEnable();
     importButton->setVisible(on);
     setAcceptDrops(on);
+    generateButton->setVisible(SettingsHelper::isTestGeneratorEnable());
 }
 
 void TestCases::importFrom(const QString &path)
@@ -381,6 +387,8 @@ void TestCases::importFrom(const QString &path)
         ++added;
     }
     log->info(tr("Import Tests"), tr("Imported %1 tests from %2.").arg(added).arg(name));
+    if (!result.statement.isEmpty() || !result.statementFile.isEmpty())
+        emit statementImported(result.statement, result.statementFile);
     if (!result.note.isEmpty())
         log->info(tr("Import Tests"), result.note);
     if (added < result.tests.size())

@@ -29,7 +29,9 @@ class CodeEditor;
 class FakeVimCommands;
 } // namespace Editor
 class QFileSystemWatcher;
+class QProcess;
 class QPushButton;
+class QTabWidget;
 class QSplitter;
 class QTemporaryDir;
 
@@ -51,6 +53,11 @@ namespace Extensions
 class CFTool;
 struct CompanionData;
 } // namespace Extensions
+
+namespace Widgets
+{
+class ComplexityPanel;
+} // namespace Widgets
 
 namespace FakeVim
 {
@@ -162,6 +169,14 @@ class MainWindow : public QMainWindow
 
     int timeLimit() const;
 
+    /**
+     * @brief check the code for errors with the compiler (-fsyntax-only) after a pause in typing
+     * @param now check right away instead of after the delay
+     */
+    void scheduleLiveCheck(bool now = false);
+
+    void showTestGenerator();
+
   private slots:
     void onCompilationStarted();
     void onCompilationFinished(const QString &warning);
@@ -254,6 +269,25 @@ class MainWindow : public QMainWindow
     Widgets::StressTesting *stressTesting = nullptr;
 
     QTimer *autoSaveTimer = nullptr;
+
+    // Live error checking (the compiler with -fsyntax-only)
+    QTimer *liveCheckTimer = nullptr;
+    QProcess *liveCheckProcess = nullptr;
+    QTemporaryDir *liveCheckDir = nullptr;
+    QString liveCheckedText;
+    void runLiveCheck();
+    void onLiveCheckFinished();
+
+    // Test generator and complexity tool
+    QTabWidget *messageTabs = nullptr;
+    Widgets::ComplexityPanel *complexityPanel = nullptr;
+    QString problemStatement; // from Competitive Companion or an imported PDF / text file
+    QString statementFile;    // an imported PDF or image
+    int memoryLimitMb = 0;    // from Competitive Companion, 0: the setting
+    int sampleTestCount = -1; // the number of sample tests from Competitive Companion, -1: unknown
+    void applyComplexityMode();
+    // The sample tests (not the generated ones): (inputs, expected outputs)
+    QPair<QStringList, QStringList> sampleTests() const;
 
     int customTimeLimit = -1;     // the custom time limit for this tab, -1 represents for the same as settings
     QString customCompileCommand; // the custom compile command for this tab, empty represents for the same as settings

@@ -54,18 +54,45 @@ enum class Role
 
 const QRegularExpression &roleWordRe()
 {
-    // "in", "input00", "out", "ans" ... as a word of the path (digits may follow)
-    static const QRegularExpression re(R"((?<![a-z])(input|output|answer|expected|result|in|out|ans|sol)(?=[^a-z]|$))");
+    // "in", "input00", "inputs/", "out", "ans", "answers" ... as a word of the path (digits may follow)
+    static const QRegularExpression re(
+        R"((?<![a-z])(inputs?|outputs?|answers?|expected|results?|in|inp|out|ans|res)(?=[^a-z]|$))");
     return re;
+}
+
+const QStringList &inputExts()
+{
+    static const QStringList exts = {"in", "inp", "input"};
+    return exts;
+}
+
+const QStringList &outputExts()
+{
+    static const QStringList exts = {"out", "ans", "a", "ok", "res", "expected", "output", "answer", "sol"};
+    return exts;
+}
+
+// Files that are never test data: code, pictures, documents, archives, build output
+bool isSkippedFile(const QString &relative)
+{
+    static const QStringList skippedExts = {
+        "c",    "cc",  "cpp", "cxx", "h",    "hpp",  "py",   "java", "kt",    "js",   "ts",  "go",      "rs",
+        "rb",   "cs",  "php", "sh",  "bat",  "exe",  "o",    "obj",  "class", "jar",  "pdf", "png",     "jpg",
+        "jpeg", "gif", "bmp", "svg", "md",   "html", "htm",  "xml",  "json",  "yaml", "yml", "zip",     "tar",
+        "gz",   "rar", "7z",  "doc", "docx", "ppt",  "pptx", "xls",  "xlsx",  "tex",  "log", "ds_store"};
+    static const QRegularExpression toolNames(
+        R"((^|/)(checker|validator|generator|gen|interactor|solution|main|readme|makefile|cmakelists)(\.[a-z0-9]+)?$)");
+    const QString lower = relative.toLower();
+    return skippedExts.contains(QFileInfo(lower).suffix()) || toolNames.match(lower).hasMatch();
 }
 
 Role roleOf(const QString &relativePath)
 {
     const QFileInfo info(relativePath);
     const QString ext = info.suffix().toLower();
-    if (ext == "in" || ext == "inp")
+    if (inputExts().contains(ext))
         return Role::Input;
-    if (ext == "out" || ext == "ans" || ext == "a" || ext == "ok" || ext == "sol" || ext == "res" || ext == "expected")
+    if (outputExts().contains(ext))
         return Role::Output;
 
     Role role = Role::None;
@@ -73,7 +100,7 @@ Role roleOf(const QString &relativePath)
     while (it.hasNext())
     {
         const QString word = it.next().captured(1);
-        role = (word == "input" || word == "in") ? Role::Input : Role::Output; // the last word wins (file name)
+        role = word.startsWith("in") ? Role::Input : Role::Output; // the last word wins (file name over folder)
     }
     return role;
 }
@@ -83,11 +110,31 @@ QString pairKey(const QString &relativePath)
 {
     QString key = relativePath.toLower();
     const QString ext = QFileInfo(key).suffix();
-    static const QStringList roleExts = {"in", "inp", "out", "ans", "a", "ok", "sol", "res", "expected"};
-    if (roleExts.contains(ext))
+    if (inputExts().contains(ext) || outputExts().contains(ext))
         key.chop(ext.size() + 1);
     key.replace(roleWordRe(), "#");
     return key;
+}
+
+// Names an output's input could have when the input has no "in" in its name:
+// "H.out.txt" -> "H.txt", "01.a" -> "01", "data.ans" -> "data.txt" / "data", "x_output.txt" -> "x.txt"
+QStringList inputCandidates(const QString &outputRelative)
+{
+    const QString lower = outputRelative.toLower();
+    QStringList candidates;
+    const QString ext = QFileInfo(lower).suffix();
+    if (outputExts().contains(ext))
+    {
+        const QString base = lower.left(lower.size() - ext.size() - 1);
+        candidates << base << base + ".txt" << base + ".in" << base + ".dat";
+    }
+    static const QRegularExpression token(R"([._-]?(outputs?|answers?|expected|results?|out|ans|res)(?=[._/-]|$))");
+    QString stripped = lower;
+    stripped.replace(token, "");
+    if (stripped != lower)
+        candidates << stripped << stripped + ".txt";
+    candidates.removeDuplicates();
+    return candidates;
 }
 
 bool naturalLess(const QString &a, const QString &b)
@@ -122,11 +169,19 @@ bool naturalLess(const QString &a, const QString &b)
 
 QList<QPair<QString, QString>> pairFiles(const QString &root, const QStringList &files, QString *note)
 {
-    QMap<QString, QString> inputs;
-    QMap<QString, QString> outputs;
+    QMap<QString, QString> inputs;  // key -> path
+    QMap<QString, QString> outputs; // key -> path
+    QMap<QString, QString> others;  // lower-case relative path -> path (no role in the name)
+    QMap<QString, QString> outputRelative;
+    int skipped = 0;
     for (const auto &path : files)
     {
         const QString relative = QDir(root).relativeFilePath(path);
+        if (isSkippedFile(relative))
+        {
+            ++skipped;
+            continue;
+        }
         switch (roleOf(relative))
         {
         case Role::Input:
@@ -134,9 +189,26 @@ QList<QPair<QString, QString>> pairFiles(const QString &root, const QStringList 
             break;
         case Role::Output:
             outputs.insert(pairKey(relative), path);
+            outputRelative.insert(pairKey(relative), relative);
             break;
         case Role::None:
+            others.insert(relative.toLower(), path);
             break;
+        }
+    }
+
+    // Outputs whose input has no role in its name ("H.txt" + "H.out.txt", Polygon "01" + "01.a")
+    for (auto it = outputs.cbegin(); it != outputs.cend(); ++it)
+    {
+        if (inputs.contains(it.key()))
+            continue;
+        for (const auto &candidate : inputCandidates(outputRelative.value(it.key())))
+        {
+            if (others.contains(candidate))
+            {
+                inputs.insert(it.key(), others.take(candidate));
+                break;
+            }
         }
     }
 
@@ -153,8 +225,14 @@ QList<QPair<QString, QString>> pairFiles(const QString &root, const QStringList 
             ++withoutOutput;
         tests.push_back({readText(inputs.value(key)), output.isEmpty() ? QString() : readText(output)});
     }
-    if (withoutOutput > 0 && note != nullptr)
-        *note = tr("%1 input files had no matching output file; their expected output is empty.").arg(withoutOutput);
+    QStringList notes;
+    if (withoutOutput > 0)
+        notes << tr("%1 input files had no matching output file; their expected output is empty.").arg(withoutOutput);
+    if (!others.isEmpty())
+        notes << tr("%1 files could not be recognised as input or output and were skipped.").arg(others.size());
+    if (note != nullptr)
+        *note = notes.join(' ');
+    Q_UNUSED(skipped)
     return tests;
 }
 
@@ -496,6 +574,8 @@ ImportedTests importTests(const QString &path, bool useDocumentReader)
         QList<QPair<QString, QString>> columns;
         if (!extractPdfText(path, &text, &columns, &result.error))
             return result;
+        result.statement = text.trimmed().size() >= 20 ? text : QString();
+        result.statementFile = path;
         for (const auto &column : columns)
         {
             const QString input = cleanColumn(column.first);
@@ -518,6 +598,7 @@ ImportedTests importTests(const QString &path, bool useDocumentReader)
     static const QStringList imageExts = {"png", "jpg", "jpeg", "heic", "tif", "tiff", "bmp", "gif", "webp"};
     if (imageExts.contains(ext))
     {
+        result.statementFile = path;
         result.tests = samplesFromScan(path, useDocumentReader, &result.error);
         if (!result.tests.isEmpty())
             result.note = tr("Read with text recognition: check the tests, especially dots and symbols.");
@@ -527,7 +608,8 @@ ImportedTests importTests(const QString &path, bool useDocumentReader)
     }
 
     // Plain text: a statement with samples
-    result.tests = samplesFromText(readText(path));
+    result.statement = readText(path);
+    result.tests = samplesFromText(result.statement);
     if (result.tests.isEmpty())
         result.error = tr("No \"Sample Input\" / \"Sample Output\" blocks were found in the file.");
     return result;

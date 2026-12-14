@@ -94,6 +94,8 @@ class TestCases : public QWidget
   signals:
     void checkerChanged();
     void requestRun(int index);
+    void statementImported(const QString &text, const QString &file);
+    void generateRequested();
 
   private slots:
     void on_addButton_clicked();
@@ -115,7 +117,7 @@ class TestCases : public QWidget
     QVBoxLayout *mainLayout = nullptr, *scrollAreaLayout = nullptr;
     QHBoxLayout *titleLayout = nullptr, *checkerLayout = nullptr;
     QPushButton *addButton = nullptr, *moreButton = nullptr, *addCheckerButton = nullptr;
-    QPushButton *importButton = nullptr;
+    QPushButton *importButton = nullptr, *generateButton = nullptr;
     QMenu *moreMenu = nullptr;
     QComboBox *checkerComboBox = nullptr;
     QScrollArea *scrollArea = nullptr;

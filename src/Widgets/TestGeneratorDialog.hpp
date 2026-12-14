@@ -1,0 +1,98 @@
+/*
+ * Copyright (C) 2019-2026 CP Editor contributors
+ *
+ * This file is part of CP Editor.
+ *
+ * CP Editor is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ */
+
+#ifndef WIDGETS_TESTGENERATORDIALOG_HPP
+#define WIDGETS_TESTGENERATORDIALOG_HPP
+
+#include "Util/TestGenerator.hpp"
+#include <QDialog>
+#include <QList>
+#include <QMap>
+#include <QPair>
+#include <QTemporaryDir>
+#include <functional>
+#include <memory>
+
+class QCheckBox;
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class QProgressBar;
+class QPushButton;
+class QSpinBox;
+
+namespace Widgets
+{
+struct GeneratorContext
+{
+    QString problemName;
+    QStringList sampleInputs;
+    QStringList sampleOutputs;
+    QString statement;      // from Competitive Companion or an imported PDF / text file
+    QString statementFile;  // an imported PDF or image: a picture of it can be sent to the AI
+    QString compileCommand; // C++ compile command from Preferences
+    QString userCode;       // the code in the editor (only run locally, never sent)
+    int timeLimitMs = 2000;
+    std::function<void(const QList<QPair<QString, QString>> &)> addToPanel;
+};
+
+class TestGeneratorDialog : public QDialog
+{
+  public:
+    TestGeneratorDialog(GeneratorContext context, QWidget *parent = nullptr);
+
+    void reject() override;
+
+  private:
+    void buildConstraintsForm(QWidget *box);
+    bool readConstraints(Util::Constraints *constraints);
+    void generate();
+    void log(const QString &message);
+    void setRunning(bool running);
+    QString askAi(QString *reference, QString *generator);
+    bool verifyReference(const QString &binary, QString *failure);
+    bool compile(const QString &code, const QString &name, QString *binary);
+    bool exportFiles(const QList<QPair<QString, QString>> &tests);
+
+    GeneratorContext ctx;
+    Util::InputFormat format;
+    Util::Constraints guessed;
+    std::unique_ptr<QTemporaryDir> work;
+
+    QLabel *formatLabel = nullptr;
+    QMap<QString, QPair<QLineEdit *, QLineEdit *>> valueEdits;
+    QMap<QString, QPair<QLineEdit *, QLineEdit *>> lengthEdits;
+    QMap<QString, QLineEdit *> alphabetEdits;
+    QLineEdit *testsLo = nullptr, *testsHi = nullptr;
+    QComboBox *sumVariable = nullptr;
+    QLineEdit *sumLimit = nullptr;
+
+    QMap<Util::Shape, QCheckBox *> shapeBoxes;
+    QSpinBox *countBox = nullptr;
+    QComboBox *inputSource = nullptr;
+    QComboBox *expectedSource = nullptr;
+    QComboBox *destination = nullptr;
+    QWidget *filesBox = nullptr;
+    QLineEdit *folderEdit = nullptr, *nameEdit = nullptr, *inExtEdit = nullptr, *outExtEdit = nullptr;
+    QSpinBox *startBox = nullptr, *digitsBox = nullptr;
+    QCheckBox *zipBox = nullptr;
+
+    QProgressBar *progress = nullptr;
+    QPlainTextEdit *logView = nullptr;
+    QPushButton *generateButton = nullptr, *stopButton = nullptr;
+
+    bool running = false;
+    bool stopRequested = false;
+};
+} // namespace Widgets
+
+#endif // WIDGETS_TESTGENERATORDIALOG_HPP

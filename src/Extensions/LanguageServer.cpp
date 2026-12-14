@@ -19,6 +19,7 @@
 #include "Core/MessageLogger.hpp"
 #include "Settings/SettingsManager.hpp"
 #include "Util/Util.hpp"
+#include "generated/SettingsHelper.hpp"
 #include "third_party/lsp-cpp/include/LSPClient.hpp"
 #include <QDir>
 #include <QFileInfo>
@@ -204,7 +205,7 @@ Editor::CodeEditor::SeverityLevel LanguageServer::lspSeverity(int in)
     switch (in)
     {
     case 1:
-        return Editor::CodeEditor ::SeverityLevel::Error;
+        return Editor::CodeEditor::SeverityLevel::Error;
     case 2:
         return Editor::CodeEditor::SeverityLevel::Warning;
     case 3:
@@ -231,6 +232,8 @@ void LanguageServer::onLSPServerNotificationArrived(QString const &method, QJson
 {
     if (method == "textDocument/publishDiagnostics" && m_editor != nullptr) // Linting
     {
+        if (language == "C++" && SettingsHelper::isLiveCheckEnable())
+            return; // live error checking with the compiler shows the C++ errors
         m_editor->clearSquiggle();
         QJsonArray doc = QJsonDocument::fromVariant(param.toVariantMap()).object()["diagnostics"].toArray();
         for (auto e : doc)

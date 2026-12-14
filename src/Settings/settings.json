@@ -819,6 +819,226 @@
       "tip": "Every time you save with Cmd+S / Ctrl+S, CP Editor compiles your code and runs all test cases."
   },
   {
+      "name": "Live Check/Enable",
+      "desc": "Check for errors while you type (C++)",
+      "type": "bool",
+      "default": true,
+      "tip": "About a second after you stop typing, your compiler checks the code (-fsyntax-only, nothing is built) and errors are underlined. Hover an underline to see the message and a fix hint.\nUses your compile command; on a Mac, Homebrew GCC (g++-NN) is found automatically. Nothing to install."
+  },
+  {
+      "name": "Live Check/Delay",
+      "desc": "Wait after typing (milliseconds)",
+      "type": "int",
+      "default": 1500,
+      "param": "QVariantList {300, 10000}",
+      "depends": [
+          {
+              "name": "Live Check/Enable"
+          }
+      ],
+      "tip": "How long CP Editor waits after your last key press before checking. Longer saves battery."
+  },
+  {
+      "name": "Live Check/Compiler",
+      "desc": "Compiler (empty: find it automatically)",
+      "type": "QString",
+      "default": "",
+      "ui": "PathItem",
+      "param": "PathItem::Executable",
+      "depends": [
+          {
+              "name": "Live Check/Enable"
+          }
+      ],
+      "tip": "Empty: the program of your C++ compile command; if that is Apple's g++/c++, the newest Homebrew g++-NN in /opt/homebrew/bin or /usr/local/bin.\nAlso used by the test generator and the complexity tool."
+  },
+  {
+      "name": "Test Generator/Enable",
+      "desc": "Test generator (\"Generate Tests\" button)",
+      "type": "bool",
+      "default": false,
+      "tip": "Shows a \"Generate Tests\" button in the test cases panel. It works out the input format and constraints from the samples, makes inputs on your Mac, and fills the expected outputs with a reference solution.\nOff: the panel looks and works as usual."
+  },
+  {
+      "name": "Test Generator/Count",
+      "desc": "Number of tests",
+      "type": "int",
+      "default": 6,
+      "param": "QVariantList {1, 100}",
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "How many tests the generator makes by default. You can change it in the generator window too."
+  },
+  {
+      "name": "Test Generator/Smallest",
+      "desc": "Smallest test",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Every value at its minimum (n = 1, values = lowest)."
+  },
+  {
+      "name": "Test Generator/Largest",
+      "desc": "Largest test",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Every size and value at its maximum: catches overflow and TLE."
+  },
+  {
+      "name": "Test Generator/All Equal",
+      "desc": "All values equal",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Arrays and strings whose values are all the same."
+  },
+  {
+      "name": "Test Generator/Sorted",
+      "desc": "Sorted",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Arrays and strings in increasing order."
+  },
+  {
+      "name": "Test Generator/Reverse Sorted",
+      "desc": "Reverse sorted",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Arrays and strings in decreasing order."
+  },
+  {
+      "name": "Test Generator/Many Tiny",
+      "desc": "Many tiny test cases",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "For problems with t test cases: as many test cases as allowed, each with the smallest size (catches missing resets between test cases)."
+  },
+  {
+      "name": "Test Generator/Random",
+      "desc": "Random",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Small random tests: easy to read when an answer is wrong."
+  },
+  {
+      "name": "Test Generator/Use GitHub AI",
+      "desc": "Use GitHub AI (free) for a smart generator and a reference solution",
+      "type": "bool",
+      "default": false,
+      "depends": [
+          {
+              "name": "Test Generator/Enable"
+          }
+      ],
+      "tip": "Sends only the problem statement and samples to GitHub Models (free with your GitHub account) and asks for an input generator and a correct solution. CP Editor asks your permission and shows the exact text every time.\nThe solution must pass every sample before it is used; the programs run on your Mac in a sandbox (no internet, no access to your files).\nYour code and your files are never sent."
+  },
+  {
+      "name": "Test Generator/Model",
+      "desc": "GitHub AI model",
+      "type": "QString",
+      "default": "openai/gpt-4.1",
+      "ui": "QComboBox",
+      "param": "QStringList {\"openai/gpt-4.1\", \"openai/gpt-4.1-mini\", \"openai/gpt-4o\", \"openai/gpt-4o-mini\"}",
+      "depends": [
+          {
+              "name": "Test Generator/Use GitHub AI"
+          }
+      ],
+      "tip": "openai/gpt-4.1: best for problems (about 50 requests a day for free).\nopenai/gpt-4.1-mini: more requests (about 150 a day), a little weaker."
+  },
+  {
+      "name": "Test Generator/Fallback To Mini",
+      "desc": "When the daily limit is reached, use gpt-4.1-mini",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Generator/Use GitHub AI"
+          }
+      ],
+      "tip": "If GitHub says the free limit of the chosen model is reached, the same request is sent to openai/gpt-4.1-mini (asks your permission again)."
+  },
+  {
+      "name": "Test Generator/Show AI Code",
+      "desc": "Show the AI's code before running it",
+      "type": "bool",
+      "default": false,
+      "depends": [
+          {
+              "name": "Test Generator/Use GitHub AI"
+          }
+      ],
+      "tip": "Shows the generator and the reference solution, and runs them only after you click Run. They always run in a sandbox."
+  },
+  {
+      "name": "Complexity/Enable",
+      "desc": "Complexity tool (\"Complexity\" tab next to Messages)",
+      "type": "bool",
+      "default": true,
+      "tip": "Adds a Complexity tab next to Messages. Analyse runs your code on growing inputs on your Mac, measures time and memory, fits O(n), O(n log n), O(n^2)... and predicts TLE / MLE at the largest input. Colourful graphs.\nRuns only when you click Analyse. Off: only the Messages panel is shown."
+  },
+  {
+      "name": "Complexity/Memory Limit",
+      "desc": "Memory limit when the problem does not say (MB)",
+      "type": "int",
+      "default": 256,
+      "param": "QVariantList {16, 4096}",
+      "depends": [
+          {
+              "name": "Complexity/Enable"
+          }
+      ],
+      "tip": "Used for the MLE prediction. Problems parsed with Competitive Companion use their own memory limit."
+  },
+  {
+      "name": "Complexity/AI Explanation",
+      "desc": "Allow asking GitHub AI to explain the complexity",
+      "type": "bool",
+      "default": false,
+      "depends": [
+          {
+              "name": "Complexity/Enable"
+          }
+      ],
+      "tip": "Shows an \"Explain with AI\" button. It sends your code and the measurements to GitHub Models, so it always asks your permission first and shows the exact text."
+  },
+  {
     "name": "Hotkey/Format",
     "desc": "Format Codes",
     "type": "QString",

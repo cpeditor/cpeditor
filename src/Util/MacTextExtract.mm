@@ -11,13 +11,16 @@
 
 // macOS only (Objective-C++): PDF text with PDFKit, image text with Vision. Built with ARC.
 
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <ImageIO/ImageIO.h>
 #import <PDFKit/PDFKit.h>
+#import <Security/Security.h>
 #import <Vision/Vision.h>
 
 #include "Util/MacTextExtract.hpp"
 #include <QStringList>
+#include <algorithm>
 
 namespace Util
 {
@@ -155,6 +158,116 @@ bool extractImageText(const QString &path, QList<TextLine> *lines, QString *erro
         return true;
     }
 }
+bool renderPdfPage(const QString &path, int page, int maxWidth, QByteArray *png, QString *error)
+{
+    @autoreleasepool
+    {
+        PDFDocument *document = [[PDFDocument alloc] initWithURL:[NSURL fileURLWithPath:path.toNSString()]];
+        if (document == nil || page < 0 || static_cast<NSUInteger>(page) >= document.pageCount)
+        {
+            *error = QStringLiteral("Could not open the PDF page.");
+            return false;
+        }
+        PDFPage *pdfPage = [document pageAtIndex:page];
+        const NSRect box = [pdfPage boundsForBox:kPDFDisplayBoxMediaBox];
+        const CGFloat scale = std::min<CGFloat>(2.5, maxWidth / std::max<CGFloat>(1, box.size.width));
+        const size_t width = static_cast<size_t>(box.size.width * scale);
+        const size_t height = static_cast<size_t>(box.size.height * scale);
+
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef context =
+            CGBitmapContextCreate(nullptr, width, height, 8, 0, space, kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        if (context == nullptr)
+        {
+            *error = QStringLiteral("Could not draw the PDF page.");
+            return false;
+        }
+        CGContextSetRGBFillColor(context, 1, 1, 1, 1);
+        CGContextFillRect(context, CGRectMake(0, 0, width, height));
+        CGContextScaleCTM(context, scale, scale);
+        [pdfPage drawWithBox:kPDFDisplayBoxMediaBox toContext:context];
+        CGImageRef image = CGBitmapContextCreateImage(context);
+        CGContextRelease(context);
+
+        NSMutableData *data = [NSMutableData data];
+        CGImageDestinationRef destination =
+            CGImageDestinationCreateWithData((__bridge CFMutableDataRef)data, CFSTR("public.png"), 1, nullptr);
+        bool ok = false;
+        if (destination != nullptr && image != nullptr)
+        {
+            CGImageDestinationAddImage(destination, image, nullptr);
+            ok = CGImageDestinationFinalize(destination);
+        }
+        if (destination != nullptr)
+            CFRelease(destination);
+        if (image != nullptr)
+            CGImageRelease(image);
+        if (!ok)
+        {
+            *error = QStringLiteral("Could not save the PDF page as a picture.");
+            return false;
+        }
+        *png = QByteArray(static_cast<const char *>(data.bytes), static_cast<int>(data.length));
+        return true;
+    }
+}
+
+namespace
+{
+NSMutableDictionary *keychainQuery(const QString &service, const QString &account)
+{
+    NSMutableDictionary *query = [NSMutableDictionary dictionary];
+    query[(__bridge id)kSecClass] = (__bridge id)kSecClassGenericPassword;
+    query[(__bridge id)kSecAttrService] = service.toNSString();
+    query[(__bridge id)kSecAttrAccount] = account.toNSString();
+    return query;
+}
+} // namespace
+
+QString keychainGet(const QString &service, const QString &account)
+{
+    @autoreleasepool
+    {
+        NSMutableDictionary *query = keychainQuery(service, account);
+        query[(__bridge id)kSecReturnData] = @YES;
+        query[(__bridge id)kSecMatchLimit] = (__bridge id)kSecMatchLimitOne;
+        CFTypeRef result = nullptr;
+        if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) != errSecSuccess || result == nullptr)
+            return QString();
+        NSData *data = (__bridge_transfer NSData *)result;
+        return QString::fromUtf8(static_cast<const char *>(data.bytes), static_cast<int>(data.length));
+    }
+}
+
+bool keychainSet(const QString &service, const QString &account, const QString &secret)
+{
+    @autoreleasepool
+    {
+        const QByteArray bytes = secret.toUtf8();
+        NSData *data = [NSData dataWithBytes:bytes.constData() length:static_cast<NSUInteger>(bytes.size())];
+        NSMutableDictionary *query = keychainQuery(service, account);
+        NSDictionary *update = @{(__bridge id)kSecValueData : data};
+        OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)update);
+        if (status == errSecItemNotFound)
+        {
+            query[(__bridge id)kSecValueData] = data;
+            query[(__bridge id)kSecAttrLabel] = service.toNSString();
+            status = SecItemAdd((__bridge CFDictionaryRef)query, nullptr);
+        }
+        return status == errSecSuccess;
+    }
+}
+
+bool keychainRemove(const QString &service, const QString &account)
+{
+    @autoreleasepool
+    {
+        const OSStatus status = SecItemDelete((__bridge CFDictionaryRef)keychainQuery(service, account));
+        return status == errSecSuccess || status == errSecItemNotFound;
+    }
+}
+
 PowerActivity::PowerActivity(const char *reason)
 {
     @autoreleasepool

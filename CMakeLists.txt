@@ -267,6 +267,18 @@ add_executable(cpeditor
     src/Util/Snippets.cpp
     src/Util/TestImport.cpp
     src/Util/TestImport.hpp
+    src/Util/TestGenerator.cpp
+    src/Util/TestGenerator.hpp
+    src/Util/ProgramRunner.cpp
+    src/Util/ProgramRunner.hpp
+    src/Util/GitHubAI.cpp
+    src/Util/GitHubAI.hpp
+    src/Widgets/AiPermission.cpp
+    src/Widgets/AiPermission.hpp
+    src/Widgets/ComplexityPanel.cpp
+    src/Widgets/ComplexityPanel.hpp
+    src/Widgets/TestGeneratorDialog.cpp
+    src/Widgets/TestGeneratorDialog.hpp
     src/Util/MacTextExtract.hpp
     src/Util/Snippets.hpp
     src/Util/Singleton.hpp
@@ -342,7 +354,7 @@ if(APPLE)
   target_sources(cpeditor PRIVATE src/Util/MacTextExtract.mm)
   set_source_files_properties(src/Util/MacTextExtract.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
   target_link_libraries(cpeditor PRIVATE "-framework Foundation" "-framework PDFKit" "-framework Vision"
-                        "-framework ImageIO" "-framework CoreGraphics")
+                        "-framework ImageIO" "-framework CoreGraphics" "-framework Security")
 else()
   target_sources(cpeditor PRIVATE src/Util/MacTextExtractStub.cpp)
 endif()
