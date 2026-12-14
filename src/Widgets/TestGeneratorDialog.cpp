@@ -953,6 +953,19 @@ void TestGeneratorDialog::ask()
         loadPhoto();
         image = photo;
     }
+    // Nothing describes the problem: do not spend a request on it
+    const bool hasCode = includeCode->isChecked() && !ctx.userCode.trimmed().isEmpty();
+    if (statement.isEmpty() && image.isEmpty() && !hasCode)
+    {
+        answerView->setVisible(true);
+        answerView->setPlainText(
+            tr("Nothing was sent: the statement box is empty and no photo is attached.\n\n"
+               "Paste the statement above, or click Paste Photo after a screenshot (Cmd+Ctrl+Shift+4), "
+               "or tick \"my code\".\n\n"
+               "To fill it automatically, parse the problem with Competitive Companion version 2 "
+               "(CompetitiveCompanion-auto-submit.zip): it sends the statement with the samples."));
+        return;
+    }
 
     const QString provider = this->provider();
     const QString model = modelBox->currentText().trimmed().isEmpty() ? Util::aiProvider(provider).defaultModel
