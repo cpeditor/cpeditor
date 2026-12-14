@@ -31,6 +31,11 @@ class StyleManager
     static bool setStyle(const QString &styleName);
     static QStringList styleList();
 
+    // Style sheets for single widgets when the "Modern Dark" style is used (empty otherwise)
+    static bool isModernDark();
+    static QString buttonStyleSheet(const QString &buttonName);
+    static QString tabBarStyleSheet();
+
   private:
     static bool isWindowsDarkThemeForApps();
 
@@ -38,11 +43,8 @@ class StyleManager
 
     static QPalette darkFusionPalette();
     static QPalette modernDarkPalette();
-    static QString modernDarkStyleSheet();
-
     static QPalette lightFusionPalette();
 
-  private:
     static QPalette defaultPalette;
     static QString defaultStyle;
     static QString currentStyle;

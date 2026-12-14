@@ -1,9 +1,7 @@
 name: "Release Flatpak"
 
+# Only the macOS DMG is built automatically (release_macos.yml); run this one by hand if needed
 on:
-  release:
-    types:
-      - published
   workflow_dispatch:
     inputs:
       version:

@@ -1,8 +1,8 @@
 name: "Check translations are up to date"
 
+# Only the macOS DMG is built automatically (release_macos.yml); run this one by hand if needed
 on:
-  - push
-  - pull_request
+  workflow_dispatch:
 
 env:
   QT_VERSION: 6.10.0

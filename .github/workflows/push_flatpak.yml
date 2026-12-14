@@ -1,15 +1,8 @@
 name: "Update Flatpak"
 
+# Only the macOS DMG is built automatically (release_macos.yml); run this one by hand if needed
 on:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - ".github/**"
-      - "!.github/workflows/push_flatpak.yml"
-      - "**.md"
-      - ".all-contributorsrc"
-      - ".gitignore"
+  workflow_dispatch:
 
 jobs:
   flatpak:

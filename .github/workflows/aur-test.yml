@@ -1,7 +1,8 @@
 name: AUR Build Test
 
+# Only the macOS DMG is built automatically (release_macos.yml); run this one by hand if needed
 on:
-  - pull_request
+  workflow_dispatch:
 
 jobs:
   build:

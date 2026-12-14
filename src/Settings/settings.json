@@ -665,16 +665,35 @@
   },
   {
       "name": "Competitive Companion/Contest Template",
-      "desc": "Template for Codeforces, CodeChef, AtCoder...",
+      "desc": "Template for all contest sites (used when a site below is empty)",
       "type": "QString",
       "ui": "QPlainTextEdit",
       "default": "#include <bits/stdc++.h>\nusing namespace std;\n\n#define int long long\n#define all(x) (x).begin(), (x).end()\n#define rall(x) (x).rbegin(), (x).rend()\n#define sz(x) (int)(x).size()\n#define pb push_back\n#define endl '\\n'\n\nusing pii = pair<int, int>;\nusing vi = vector<int>;\n\nconst int MOD = 1e9 + 7;\nconst int INF = 1e18;\n\n#ifndef ONLINE_JUDGE\n#define dbg(...) cerr << \"[\" << #__VA_ARGS__ << \"]: \", dbgOut(__VA_ARGS__)\ntemplate <class... T> void dbgOut(const T &...x) { ((cerr << x << ' '), ...); cerr << '\\n'; }\n#else\n#define dbg(...)\n#endif\n\nvoid solve() {\n    $(input)\n\n    $(cursor)\n}\n\nsigned main() {\n    ios_base::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    int t = 1;\n    $(testcases)\n    while (t--) solve();\n    return 0;\n}\n",
-      "depends": [
-          {
-              "name": "Competitive Companion/Ready File For Other Sites"
-          }
-      ],
       "tip": "The file opened for Codeforces-style problems. Edit it freely; these words are replaced:\n$(input): the code that reads the input, worked out from the samples\n$(testcases): \"cin >> t;\" when there are several test cases, otherwise a comment\n$(cursor): where the cursor goes\nLeave it empty to use the built-in template."
+  },
+  {
+      "name": "Competitive Companion/Codeforces Template",
+      "desc": "Template for Codeforces",
+      "type": "QString",
+      "ui": "QPlainTextEdit",
+      "default": "",
+      "tip": "Used for Codeforces problems instead of the template for all sites. Leave empty to use that one.\nThe same words are replaced: $(input) (code that reads the input), $(testcases) (\"cin >> t;\" or a comment) and $(cursor)."
+  },
+  {
+      "name": "Competitive Companion/CodeChef Template",
+      "desc": "Template for CodeChef",
+      "type": "QString",
+      "ui": "QPlainTextEdit",
+      "default": "",
+      "tip": "Used for CodeChef problems instead of the template for all sites. Leave empty to use that one.\nThe same words are replaced: $(input) (code that reads the input), $(testcases) (\"cin >> t;\" or a comment) and $(cursor)."
+  },
+  {
+      "name": "Competitive Companion/AtCoder Template",
+      "desc": "Template for AtCoder",
+      "type": "QString",
+      "ui": "QPlainTextEdit",
+      "default": "",
+      "tip": "Used for AtCoder problems instead of the template for all sites. Leave empty to use that one.\nThe same words are replaced: $(input) (code that reads the input), $(testcases) (\"cin >> t;\" or a comment) and $(cursor)."
   },
   {
       "name": "Competitive Companion/LeetCode Header",
@@ -682,11 +701,6 @@
       "type": "QString",
       "ui": "QPlainTextEdit",
       "default": "#include <bits/stdc++.h>\nusing namespace std;",
-      "depends": [
-          {
-              "name": "Competitive Companion/LeetCode Starter File"
-          }
-      ],
       "tip": "Written at the top of the file opened for LeetCode problems, before LeetCode's class Solution.\nOnly class Solution is copied when you submit, so anything here stays on your computer."
   },
   {

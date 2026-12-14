@@ -22,6 +22,7 @@
 #include "Core/EventLogger.hpp"
 #include "Core/MessageLogger.hpp"
 #include "Core/Runner.hpp"
+#include "Core/StyleManager.hpp"
 #include "Editor/CodeEditor.hpp"
 #include "Editor/FakeVimProxy.hpp"
 #include "Extensions/CFTool.hpp"
@@ -311,6 +312,7 @@ void MainWindow::setCFToolUI()
     {
         submitToCodeforces = new QPushButton(tr("Submit"), this);
         submitToCodeforces->setObjectName("submitButton");
+        submitToCodeforces->setStyleSheet(Core::StyleManager::buttonStyleSheet("submitButton"));
         cftool = new Extensions::CFTool(cftoolPath, log);
         connect(cftool, &Extensions::CFTool::requestToastMessage, this, &MainWindow::requestToastMessage);
         ui->compileAndRunButtons->addWidget(submitToCodeforces);
@@ -426,9 +428,19 @@ static QString withLeetCodeHeader(const QString &code)
 }
 
 // Your contest template with $(input) and $(testcases) filled in; the built-in file when the template is empty
-static QString fillContestTemplate(const QString &builtIn, const QString &input, const QString &multi)
+static QString fillContestTemplate(const QString &url, const QString &builtIn, const QString &input,
+                                   const QString &multi)
 {
-    const QString tmpl = SettingsHelper::getCompetitiveCompanionContestTemplate();
+    // The site's own template when it has one, otherwise the one for all sites
+    QString tmpl;
+    if (url.contains("codeforces.com"))
+        tmpl = SettingsHelper::getCompetitiveCompanionCodeforcesTemplate();
+    else if (url.contains("codechef.com"))
+        tmpl = SettingsHelper::getCompetitiveCompanionCodeChefTemplate();
+    else if (url.contains("atcoder.jp"))
+        tmpl = SettingsHelper::getCompetitiveCompanionAtCoderTemplate();
+    if (tmpl.trimmed().isEmpty())
+        tmpl = SettingsHelper::getCompetitiveCompanionContestTemplate();
     if (tmpl.trimmed().isEmpty())
         return builtIn;
 
@@ -727,7 +739,7 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
         else if (const QString cpCode = data.doc["cpeditorCpCode"].toString();
                  starterCode.isEmpty() && !cpCode.isEmpty() && language == "C++" &&
                  SettingsHelper::isCompetitiveCompanionReadyFileForOtherSites())
-            editor->setPlainTextWithCursor(fillContestTemplate(cpCode, data.doc["cpeditorCpInput"].toString(),
+            editor->setPlainTextWithCursor(fillContestTemplate(data.url, cpCode, data.doc["cpeditorCpInput"].toString(),
                                                                data.doc["cpeditorCpMulti"].toString()));
         else if (starterCode.isEmpty() && !SettingsHelper::isCompetitiveCompanionUseTemplateForOtherSites())
             editor->setPlainText(QString());
@@ -812,6 +824,15 @@ void MainWindow::applySettings(const QString &pagePath)
             LOG_DEV("Unknown path: " << page);
         return pagePath.isEmpty() || pagePath == page;
     };
+
+    if (pageChanged("Appearance/General"))
+    {
+        ui->compile->setStyleSheet(Core::StyleManager::buttonStyleSheet("compile"));
+        ui->runOnly->setStyleSheet(Core::StyleManager::buttonStyleSheet("runOnly"));
+        ui->run->setStyleSheet(Core::StyleManager::buttonStyleSheet("run"));
+        if (submitToCodeforces != nullptr)
+            submitToCodeforces->setStyleSheet(Core::StyleManager::buttonStyleSheet("submitButton"));
+    }
 
     if (pageChanged("Extensions/CF Tool"))
     {

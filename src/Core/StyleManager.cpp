@@ -19,6 +19,8 @@
 #include "Core/EventLogger.hpp"
 #include "generated/SettingsHelper.hpp"
 #include <QApplication>
+#include <QMap>
+#include <QPair>
 #include <QPalette>
 #include <QSettings>
 #include <QStyle>
@@ -52,8 +54,6 @@ bool StyleManager::setStyle(const QString &styleName)
     if (currentStyle == styleName)
     {
         LOG_INFO("The style is not changed. " << INFO_OF(styleName));
-        // Other appearance options (e.g. colorful buttons) may have changed
-        qApp->setStyleSheet(currentStyle == "Modern Dark" ? modernDarkStyleSheet() : QString());
         return true;
     }
 
@@ -70,7 +70,9 @@ bool StyleManager::setStyle(const QString &styleName)
 #endif
 
     setPalette(currentStyle);
-    qApp->setStyleSheet(currentStyle == "Modern Dark" ? modernDarkStyleSheet() : QString());
+    // No application-wide style sheet: it would make Qt paint every widget, the code editor too, through its
+    // slow style sheet path (scrolling stutters). Only a few widgets get their own style sheet.
+    qApp->setStyleSheet(QString());
 
     if (currentStyle == "default")
     {
@@ -164,55 +166,40 @@ QPalette StyleManager::modernDarkPalette()
     return p;
 }
 
-QString StyleManager::modernDarkStyleSheet()
+bool StyleManager::isModernDark()
 {
-    return R"(
-QPushButton { background: #2b333c; color: #d8dee9; border: 1px solid #3b4550; border-radius: 6px; padding: 5px 12px; }
-QPushButton:hover { background: #343e48; border-color: #5fb4b4; }
-QPushButton:pressed { background: #5fb4b4; color: #1b2128; }
-QPushButton:disabled { color: #65737e; border-color: #2b333c; }
-QToolButton { border-radius: 5px; padding: 3px; }
-QToolButton:hover { background: #343e48; }
-QTabWidget::pane { border: none; }
-QTabBar::tab { background: #232a31; color: #a6acb9; padding: 6px 14px; margin-right: 2px;
-               border-top-left-radius: 6px; border-top-right-radius: 6px; }
-QTabBar::tab:selected { background: #303841; color: #ffffff; border-bottom: 2px solid #5fb4b4; }
-QTabBar::tab:hover:!selected { background: #2b333c; color: #d8dee9; }
-QLineEdit { background: #232a31; color: #d8dee9; border: 1px solid #3b4550; border-radius: 5px; padding: 3px 6px; }
-QLineEdit:focus { border-color: #5fb4b4; }
-QPlainTextEdit, QTextEdit, QTextBrowser, QListWidget, QTreeWidget, QTreeView, QTableWidget { border: 1px solid #2b333c; border-radius: 6px; }
-QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #4f5b66; border-radius: 5px; min-height: 28px; }
-QScrollBar:horizontal { background: transparent; height: 10px; margin: 0; }
-QScrollBar::handle:horizontal { background: #4f5b66; border-radius: 5px; min-width: 28px; }
-QScrollBar::handle:hover { background: #65737e; }
-QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
-QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
-QMenuBar { background: #1f252c; }
-QMenuBar::item { padding: 4px 10px; border-radius: 4px; }
-QMenuBar::item:selected { background: #343e48; }
-QMenu { background: #232a31; border: 1px solid #3b4550; border-radius: 6px; padding: 4px; }
-QMenu::item { padding: 5px 22px; border-radius: 4px; }
-QMenu::item:selected { background: #5fb4b4; color: #1b2128; }
-QMenu::separator { height: 1px; background: #3b4550; margin: 4px 8px; }
-QSplitter::handle { background: #1f252c; }
-QToolTip { background: #232a31; color: #d8dee9; border: 1px solid #4f5b66; padding: 4px; }
-QGroupBox { border: 1px solid #3b4550; border-radius: 6px; margin-top: 10px; padding-top: 6px; }
-QGroupBox::title { subcontrol-origin: margin; left: 8px; padding: 0 4px; color: #a6acb9; }
-QStatusBar { background: #1b2128; color: #a6acb9; }
-)" + QString(SettingsHelper::isColorfulButtons() ? R"(
-QPushButton#compile { background: #6699cc; color: #1b2128; border: none; font-weight: bold; }
-QPushButton#compile:hover { background: #82aedb; }
-QPushButton#runOnly { background: #99c794; color: #1b2128; border: none; font-weight: bold; }
-QPushButton#runOnly:hover { background: #b0d6ab; }
-QPushButton#run { background: #5fb4b4; color: #1b2128; border: none; font-weight: bold; }
-QPushButton#run:hover { background: #7cc6c6; }
-QPushButton#submitButton { background: #f99157; color: #1b2128; border: none; font-weight: bold; }
-QPushButton#submitButton:hover { background: #fbab7e; }
-QPushButton#compile:disabled, QPushButton#runOnly:disabled, QPushButton#run:disabled,
-QPushButton#submitButton:disabled { background: #3b4550; color: #65737e; }
-)"
-                                                 : "");
+    return SettingsHelper::getUIStyle() == "Modern Dark";
+}
+
+QString StyleManager::buttonStyleSheet(const QString &buttonName)
+{
+    if (!isModernDark() || !SettingsHelper::isColorfulButtons())
+        return QString();
+    static const QMap<QString, QPair<QString, QString>> colors = {
+        {"compile", {"#6699cc", "#82aedb"}},
+        {"runOnly", {"#99c794", "#b0d6ab"}},
+        {"run", {"#5fb4b4", "#7cc6c6"}},
+        {"submitButton", {"#f99157", "#fbab7e"}},
+    };
+    if (!colors.contains(buttonName))
+        return QString();
+    const auto color = colors.value(buttonName);
+    return QString("QPushButton { background: %1; color: #1b2128; border: none; border-radius: 6px; padding: 5px 12px; "
+                   "font-weight: bold; }"
+                   "QPushButton:hover { background: %2; }"
+                   "QPushButton:pressed { background: #d8dee9; }"
+                   "QPushButton:disabled { background: #3b4550; color: #65737e; }")
+        .arg(color.first, color.second);
+}
+
+QString StyleManager::tabBarStyleSheet()
+{
+    if (!isModernDark())
+        return QString();
+    return "QTabBar::tab { background: #232a31; color: #a6acb9; padding: 6px 14px; margin-right: 2px; "
+           "border-top-left-radius: 6px; border-top-right-radius: 6px; }"
+           "QTabBar::tab:selected { background: #303841; color: #ffffff; border-bottom: 2px solid #5fb4b4; }"
+           "QTabBar::tab:hover:!selected { background: #2b333c; color: #d8dee9; }";
 }
 
 QPalette StyleManager::darkFusionPalette()

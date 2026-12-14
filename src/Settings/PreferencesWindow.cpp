@@ -273,9 +273,11 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 "Competitive Companion/Set Time Limit For Tab", "Competitive Companion/Connection Port",
                 "Competitive Companion/Head Comments", "Competitive Companion/Head Comments Time Format",
                 "Competitive Companion/Head Comments Powered By CP Editor", "Competitive Companion/LeetCode Starter File",
-                "Competitive Companion/Ready File For Other Sites", "Competitive Companion/Contest Template",
-                "Competitive Companion/LeetCode Header",
+                "Competitive Companion/Ready File For Other Sites",
                 "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",}, false)
+            .page(TRKEY("Problem Templates"), {"Competitive Companion/Contest Template",
+                "Competitive Companion/Codeforces Template", "Competitive Companion/CodeChef Template",
+                "Competitive Companion/AtCoder Template", "Competitive Companion/LeetCode Header"})
             .page(TRKEY("Submit"), {"Submit/Copy Function Body Only", "Submit/Strip Debug Lines", "Submit/Open Problem Page",
                 "Competitive Companion/Auto Click Submit",})
             .page(TRKEY("CF Tool"), {"CF/Enable","CF/Path", "CF/Show Toast Messages"})

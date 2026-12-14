@@ -1,6 +1,8 @@
 name: "CI: Build Test"
 
-on: [push, pull_request]
+# Only the macOS DMG is built automatically (release_macos.yml); run this one by hand if needed
+on:
+  workflow_dispatch:
 
 env:
   QT_VERSION: 6.10.0

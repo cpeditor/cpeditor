@@ -1110,6 +1110,7 @@ void AppWindow::onSettingsApplied(const QString &pagePath)
     {
         setWindowOpacity(SettingsHelper::getOpacity() / 100.0);
         Core::StyleManager::setStyle(SettingsHelper::getUIStyle());
+        ui->tabWidget->tabBar()->setStyleSheet(Core::StyleManager::tabBarStyleSheet());
     }
 
     if (pageChanged("Appearance/Font"))

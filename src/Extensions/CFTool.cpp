@@ -14,6 +14,8 @@
 #include <QDesktopServices>
 #include <QFile>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QRegularExpression>
 #include <QTextStream>
 #include <QUrl>
@@ -268,6 +270,17 @@ void CFTool::submit(const QString &filePath, const QString &url, const QString &
         const QString token =
             SubmissionStore::add(url, language, sourceCode, SettingsHelper::isCompetitiveCompanionAutoClickSubmit());
         targetUrl += QString("%1cpeditor-submit=%2:%3").arg(targetUrl.contains('#') ? "&" : "#").arg(port).arg(token);
+
+        // Also put the code itself in the address, so the extension does not have to fetch it from CP Editor
+        const QJsonObject job{{"url", url},
+                              {"language", language},
+                              {"source", sourceCode},
+                              {"autoSubmit", SettingsHelper::isCompetitiveCompanionAutoClickSubmit()}};
+        const QByteArray encoded = QJsonDocument(job)
+                                       .toJson(QJsonDocument::Compact)
+                                       .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+        if (encoded.size() <= 60000)
+            targetUrl += "&cpeditor-job=" + QString::fromLatin1(encoded);
         handedOff = true;
     }
 
