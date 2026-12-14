@@ -10,6 +10,14 @@ on:
         description: "Existing release tag to publish (for example V11.07)"
         required: true
         type: string
+      runner:
+        description: "Mac to build on. Use macos-15-intel when GitHub has no Apple Silicon Macs free (the app then runs through Rosetta)"
+        required: false
+        default: macos-latest
+        type: choice
+        options:
+          - macos-latest
+          - macos-15-intel
 
 permissions:
   contents: write
@@ -20,7 +28,7 @@ env:
 jobs:
   release-macos:
     name: "macOS DMG"
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && inputs.runner || 'macos-latest' }}
 
     steps:
       - name: Checkout CP Editor
