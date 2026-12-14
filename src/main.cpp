@@ -45,6 +45,10 @@
 
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_MACOS
+    // Avoid creating extra native windows for sibling widgets: less work for macOS when drawing and scrolling
+    QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
+#endif
     Application app(argc, argv);
     SingleApplication::setApplicationName("cpeditor");
     SingleApplication::setApplicationVersion(DISPLAY_VERSION);

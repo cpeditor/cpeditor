@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.5...3.12)
 
 if(APPLE)
-  set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum OS X deployment version")
+  # Qt 6.10 itself needs macOS 13, so target it directly
+  set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum OS X deployment version")
 endif()
 
 project(cpeditor LANGUAGES CXX VERSION 7.2.0)
@@ -12,7 +13,12 @@ set(CMAKE_AUTOUIC ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-set(CMAKE_CXX_STANDARD 14)
+# Qt 6 requires C++17
+set(CMAKE_CXX_STANDARD 17)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+  set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 if(WIN32)
@@ -327,6 +333,19 @@ target_link_libraries(cpeditor PRIVATE KF6::SyntaxHighlighting)
 if(MSVC)
   target_compile_options(cpeditor PUBLIC "/utf-8")
 endif(MSVC)
+
+if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
+  # Optimise the whole program at link time (faster UI code paths)
+  include(CheckIPOSupported)
+  check_ipo_supported(RESULT CPEDITOR_IPO_SUPPORTED OUTPUT CPEDITOR_IPO_ERROR LANGUAGES CXX)
+  if(CPEDITOR_IPO_SUPPORTED)
+    set_property(TARGET cpeditor PROPERTY INTERPROCEDURAL_OPTIMIZATION TRUE)
+  endif()
+  # Tune for Apple Silicon (M1 and newer) when building only for arm64
+  if(CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64" AND NOT CMAKE_OSX_ARCHITECTURES MATCHES "x86_64")
+    target_compile_options(cpeditor PRIVATE -mcpu=apple-m1)
+  endif()
+endif()
 
 if(APPLE)
   set_target_properties(cpeditor

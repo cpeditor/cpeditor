@@ -34,6 +34,19 @@
         <string>NSApplication</string>
         <key>NSHighResolutionCapable</key>
         <true/>
+        <!-- Keep full speed in the background (App Nap would slow down compiling and running tests while you
+             are in the browser) -->
+        <key>NSAppSleepDisabled</key>
+        <true/>
+        <key>NSSupportsAutomaticGraphicsSwitching</key>
+        <true/>
+        <!-- Follow the system light / dark appearance -->
+        <key>NSRequiresAquaSystemAppearance</key>
+        <false/>
+        <key>LSMinimumSystemVersion</key>
+        <string>13.0</string>
+        <key>LSApplicationCategoryType</key>
+        <string>public.app-category.developer-tools</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
