@@ -1669,7 +1669,9 @@ void CodeEditor::mousePressEvent(QMouseEvent *e)
 void CodeEditor::keyPressEvent(QKeyEvent *e)
 {
     const bool popupVisible = completionPopup != nullptr && completionPopup->isVisible();
-    if (popupVisible && e->modifiers() == Qt::NoModifier)
+    // macOS sends arrow keys with the keypad modifier, so ignore it
+    const auto modifiers = e->modifiers() & ~Qt::KeypadModifier;
+    if (popupVisible && modifiers == Qt::NoModifier)
     {
         switch (e->key())
         {
@@ -1705,7 +1707,7 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
     }
 
     // Like Sublime Text: a snippet name followed by Tab expands the snippet
-    if (!popupVisible && e->key() == Qt::Key_Tab && e->modifiers() == Qt::NoModifier && !textCursor().hasSelection() &&
+    if (!popupVisible && e->key() == Qt::Key_Tab && modifiers == Qt::NoModifier && !textCursor().hasSelection() &&
         SettingsHelper::isCompletionEnable())
     {
         int start = 0;

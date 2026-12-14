@@ -415,6 +415,52 @@ static QString shortProblemName(const QString &url, const QString &name)
     return slug.isEmpty() ? host : host + " " + slug;
 }
 
+// The LeetCode file with your own header (Preferences > Competitive Companion) instead of the default one
+static QString withLeetCodeHeader(const QString &code)
+{
+    const QString defaultHeader = "#include <bits/stdc++.h>\nusing namespace std;\n";
+    const QString header = SettingsHelper::getCompetitiveCompanionLeetCodeHeader().trimmed();
+    if (header.isEmpty() || !code.startsWith(defaultHeader))
+        return code;
+    return header + "\n" + code.mid(defaultHeader.size());
+}
+
+// Your contest template with $(input) and $(testcases) filled in; the built-in file when the template is empty
+static QString fillContestTemplate(const QString &builtIn, const QString &input, const QString &multi)
+{
+    const QString tmpl = SettingsHelper::getCompetitiveCompanionContestTemplate();
+    if (tmpl.trimmed().isEmpty())
+        return builtIn;
+
+    QStringList out;
+    for (const auto &line : tmpl.split('\n'))
+    {
+        const auto pos = line.indexOf("$(input)");
+        if (pos >= 0)
+        {
+            const QString indent = line.left(pos);
+            if (input.isEmpty())
+                continue; // nothing to read: drop the line
+            for (const auto &inputLine : input.split('\n'))
+                out.push_back(indent + inputLine);
+            continue;
+        }
+        const auto tc = line.indexOf("$(testcases)");
+        if (tc >= 0)
+        {
+            QString replacement = "cin >> t;";
+            if (multi == "no")
+                replacement = "// cin >> t; // one test case";
+            else if (multi != "yes")
+                replacement = "// cin >> t; // uncomment if there are several test cases";
+            out.push_back(QString(line).replace("$(testcases)", replacement));
+            continue;
+        }
+        out.push_back(line);
+    }
+    return out.join('\n');
+}
+
 QString MainWindow::getFileName() const
 {
     if (!isUntitled())
@@ -677,11 +723,12 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
         // place to type). Other sites keep the normal template, unless that is turned off.
         const QString starterCode = data.doc["cpeditorCode"].toString();
         if (!starterCode.isEmpty() && language == "C++" && SettingsHelper::isCompetitiveCompanionLeetCodeStarterFile())
-            editor->setPlainTextWithCursor(starterCode);
+            editor->setPlainTextWithCursor(withLeetCodeHeader(starterCode));
         else if (const QString cpCode = data.doc["cpeditorCpCode"].toString();
                  starterCode.isEmpty() && !cpCode.isEmpty() && language == "C++" &&
                  SettingsHelper::isCompetitiveCompanionReadyFileForOtherSites())
-            editor->setPlainTextWithCursor(cpCode);
+            editor->setPlainTextWithCursor(fillContestTemplate(cpCode, data.doc["cpeditorCpInput"].toString(),
+                                                               data.doc["cpeditorCpMulti"].toString()));
         else if (starterCode.isEmpty() && !SettingsHelper::isCompetitiveCompanionUseTemplateForOtherSites())
             editor->setPlainText(QString());
 
