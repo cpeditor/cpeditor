@@ -56,6 +56,8 @@ void Compiler::start(const QString &tmpFilePath, const QString &sourceFilePath, 
                      const QString &lang)
 {
     this->lang = lang;
+    if (SettingsHelper::isPowerFullSpeedWhileWorking())
+        powerActivity = std::make_unique<Util::PowerActivity>("Compiling");
     if (!QFile::exists(tmpFilePath))
     {
         // quit with error if the source file is not found
@@ -167,6 +169,7 @@ void Compiler::onProcessFinished(int exitCode, QProcess::ExitStatus e)
     if (!codec)
         codec = QTextCodec::codecForName("UTF-8");
     QString output = codec->toUnicode(compileProcess->readAllStandardError());
+    powerActivity.reset(); // let macOS save battery again
     // emit different signals due to different exit codes
     if (exitCode == 0)
         emit compilationFinished(output);

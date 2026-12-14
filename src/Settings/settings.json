@@ -786,6 +786,39 @@
       "tip": "Gives your program 256 MB of stack so deep DFS/recursion does not crash locally."
   },
   {
+      "name": "Test Import/Enable",
+      "desc": "Test import mode (ZIP, folder, PDF, image)",
+      "type": "bool",
+      "default": false,
+      "tip": "Shows an \"Import Tests\" button in the test cases panel and lets you drop files on it.\nZIPs and folders: input and output files are paired by name (1.in / 1.out, input00.txt / output00.txt, in/ and out/ folders).\nPDFs and images: the \"Sample Input\" / \"Sample Output\" blocks are read on your Mac (no internet).\nOff: the panel looks and works as usual."
+  },
+  {
+      "name": "Test Import/Use Document Reader",
+      "desc": "Use Apple's document reader for images and scanned PDFs",
+      "type": "bool",
+      "default": true,
+      "depends": [
+          {
+              "name": "Test Import/Enable"
+          }
+      ],
+      "tip": "Apple's on-device document reader (macOS 26 and later) understands tables, so side-by-side samples are read correctly.\nOff, or on older macOS: the standard text recognition is used."
+  },
+  {
+      "name": "Power/Full Speed While Working",
+      "desc": "Full speed only while compiling and running (saves battery)",
+      "type": "bool",
+      "default": true,
+      "tip": "macOS slows down apps in the background to save battery (App Nap).\nOn: CP Editor asks for full speed only while it compiles or runs tests, even when you are in the browser, and lets macOS save battery the rest of the time.\nOff: macOS decides; compiling and running may be slower while CP Editor is in the background."
+  },
+  {
+      "name": "Compile And Run On Save",
+      "desc": "Compile and run all tests when you save (Cmd+S)",
+      "type": "bool",
+      "default": false,
+      "tip": "Every time you save with Cmd+S / Ctrl+S, CP Editor compiles your code and runs all test cases."
+  },
+  {
     "name": "Hotkey/Format",
     "desc": "Format Codes",
     "type": "QString",

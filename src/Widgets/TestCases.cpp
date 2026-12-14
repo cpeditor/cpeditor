@@ -21,14 +21,20 @@
 #include "Core/TestCasesCopyPaster.hpp"
 #include "Settings/DefaultPathManager.hpp"
 #include "Util/FileUtil.hpp"
+#include "Util/TestImport.hpp"
 #include "Widgets/TestCase.hpp"
 #include "generated/SettingsHelper.hpp"
+#include <QApplication>
 #include <QComboBox>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSet>
@@ -58,7 +64,26 @@ TestCases::TestCases(MessageLogger *logger, QWidget *parent) : QWidget(parent), 
 
     titleLayout->addWidget(label);
     titleLayout->addWidget(verdicts);
+    importButton = new QPushButton(tr("Import Tests"));
+    importButton->setToolTip(tr("Import tests from a ZIP, folder, PDF or image (you can also drop files here)"));
+    auto *importMenu = new QMenu(importButton);
+    importMenu->addAction(tr("From a File (ZIP, PDF, Image, Text)..."), [this] {
+        const QString path = QFileDialog::getOpenFileName(
+            this, tr("Import Tests"), QString(),
+            tr("Tests or problem statements") + " (*.zip *.pdf *.png *.jpg *.jpeg *.heic *.tif *.tiff *.txt);;" +
+                tr("All files") + " (*)");
+        if (!path.isEmpty())
+            importFrom(path);
+    });
+    importMenu->addAction(tr("From a Folder..."), [this] {
+        const QString path = QFileDialog::getExistingDirectory(this, tr("Import Tests From a Folder"));
+        if (!path.isEmpty())
+            importFrom(path);
+    });
+    importButton->setMenu(importMenu);
+
     titleLayout->addWidget(addButton);
+    titleLayout->addWidget(importButton);
     titleLayout->addWidget(moreButton);
     checkerLayout->addWidget(checkerLabel);
     checkerLayout->addWidget(checkerComboBox);
@@ -73,6 +98,7 @@ TestCases::TestCases(MessageLogger *logger, QWidget *parent) : QWidget(parent), 
     addCheckerButton->setToolTip(tr("Add a custom testlib checker"));
 
     updateVerdicts();
+    applyImportMode();
 
     moreMenu = new QMenu();
 
@@ -313,6 +339,75 @@ void TestCases::clearOutput()
     for (int i = 0; i < count(); ++i)
         testcases[i]->clearOutput();
     updateVerdicts();
+}
+
+void TestCases::applyImportMode()
+{
+    const bool on = SettingsHelper::isTestImportEnable();
+    importButton->setVisible(on);
+    setAcceptDrops(on);
+}
+
+void TestCases::importFrom(const QString &path)
+{
+    const QString name = QFileInfo(path).fileName();
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const auto result = Util::importTests(path, SettingsHelper::isTestImportUseDocumentReader());
+    QApplication::restoreOverrideCursor();
+
+    if (result.tests.isEmpty())
+    {
+        log->warn(tr("Import Tests"),
+                  result.error.isEmpty() ? tr("No tests were found in %1.").arg(name) : result.error, false);
+        return;
+    }
+
+    // Replace the empty test case(s) a new file starts with, keep tests you already wrote
+    bool allEmpty = true;
+    for (int i = 0; i < count(); ++i)
+    {
+        if (!input(i).trimmed().isEmpty() || !expected(i).trimmed().isEmpty())
+            allEmpty = false;
+    }
+    if (allEmpty)
+        clear();
+
+    int added = 0;
+    for (const auto &test : result.tests)
+    {
+        if (count() >= MAX_NUMBER_OF_TESTCASES)
+            break;
+        addTestCase(test.first, test.second);
+        ++added;
+    }
+    log->info(tr("Import Tests"), tr("Imported %1 tests from %2.").arg(added).arg(name));
+    if (!result.note.isEmpty())
+        log->info(tr("Import Tests"), result.note);
+    if (added < result.tests.size())
+        log->warn(tr("Import Tests"),
+                  tr("Only the first %1 of %2 tests were added: a file can have at most %3 test cases.")
+                      .arg(added)
+                      .arg(result.tests.size())
+                      .arg(MAX_NUMBER_OF_TESTCASES),
+                  false);
+}
+
+void TestCases::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (SettingsHelper::isTestImportEnable() && event->mimeData()->hasUrls())
+        event->acceptProposedAction();
+}
+
+void TestCases::dropEvent(QDropEvent *event)
+{
+    if (!SettingsHelper::isTestImportEnable())
+        return;
+    for (const auto &url : event->mimeData()->urls())
+    {
+        if (url.isLocalFile())
+            importFrom(url.toLocalFile());
+    }
+    event->acceptProposedAction();
 }
 
 void TestCases::clear()

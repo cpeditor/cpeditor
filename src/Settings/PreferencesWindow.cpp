@@ -239,6 +239,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                                   "Use Custom Application Font", "Custom Application Font",})
         .end()
         .dir(TRKEY("Actions"))
+            .page(TRKEY("Contest Helpers"), {"Compile And Run On Save", "Power/Full Speed While Working"})
             .page(TRKEY("Compiler Extras"), {"Compile Hints/Enable", "Compiler Extras/Catch Out Of Range",
                 "Compiler Extras/Extra Warnings", "Compiler Extras/Bigger Stack",})
             .page(TRKEY("Save"), {"Save Faster", "Save File On Compilation", "Save File On Execution", "Save Tests"})
@@ -275,6 +276,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 "Competitive Companion/Head Comments Powered By CP Editor", "Competitive Companion/LeetCode Starter File",
                 "Competitive Companion/Ready File For Other Sites",
                 "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",}, false)
+            .page(TRKEY("Test Import"), {"Test Import/Enable", "Test Import/Use Document Reader"})
             .page(TRKEY("Problem Templates"), {"Competitive Companion/Contest Template",
                 "Competitive Companion/Codeforces Template", "Competitive Companion/CodeChef Template",
                 "Competitive Companion/AtCoder Template", "Competitive Companion/LeetCode Header"})

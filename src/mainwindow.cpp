@@ -902,6 +902,9 @@ void MainWindow::applySettings(const QString &pagePath)
         updateCompileAndRunButtons();
     }
 
+    if (pageChanged("Extensions/Test Import"))
+        testcases->applyImportMode();
+
     if (pageChanged("Appearance/Font"))
     {
         log->setFont(SettingsHelper::getMessageLoggerFont());

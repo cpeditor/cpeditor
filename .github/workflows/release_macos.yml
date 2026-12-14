@@ -68,6 +68,19 @@ jobs:
           cmake -B build -S . -DCMAKE_BUILD_TYPE=Release -DPORTABLE_VERSION=Off
           cmake --build build --config Release --parallel $(sysctl -n hw.ncpu)
 
+      - name: Build document reader (optional)
+        # Apple's on-device document reader (Swift). If this step fails, the DMG is still built and
+        # CP Editor falls back to the built-in text recognition.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          XCODE="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | tail -1 || true)"
+          if [[ -n "$XCODE" ]]; then export DEVELOPER_DIR="$XCODE/Contents/Developer"; fi
+          xcrun swiftc --version
+          xcrun swiftc -O -parse-as-library -target arm64-apple-macos13.0 tools/docreader/DocReader.swift \
+            -o build/cpeditor.app/Contents/MacOS/cpeditor-docreader
+          test -x build/cpeditor.app/Contents/MacOS/cpeditor-docreader
+
       - name: Package DMG
         id: package
         shell: bash

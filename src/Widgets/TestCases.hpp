@@ -73,6 +73,10 @@ class TestCases : public QWidget
     bool isChecked(int index) const;
 
     void loadFromSavedFiles(const QString &filePath);
+
+    // Test import mode (Preferences > Extensions > Test Import): ZIP, folder, PDF or image
+    void applyImportMode();
+    void importFrom(const QString &path);
     void saveToFiles(const QString &filePath, bool safe);
 
     QString loadTestCaseFromFile(const QString &path, const QString &head);
@@ -96,6 +100,10 @@ class TestCases : public QWidget
     void on_addCheckerButton_clicked();
     void onChildDeleted(TestCase *widget);
 
+  protected:
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
+
   private:
     bool validateIndex(int index, const QString &funcName) const;
     void updateVerdicts();
@@ -107,6 +115,7 @@ class TestCases : public QWidget
     QVBoxLayout *mainLayout = nullptr, *scrollAreaLayout = nullptr;
     QHBoxLayout *titleLayout = nullptr, *checkerLayout = nullptr;
     QPushButton *addButton = nullptr, *moreButton = nullptr, *addCheckerButton = nullptr;
+    QPushButton *importButton = nullptr;
     QMenu *moreMenu = nullptr;
     QComboBox *checkerComboBox = nullptr;
     QScrollArea *scrollArea = nullptr;

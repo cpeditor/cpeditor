@@ -25,7 +25,9 @@
 #ifndef RUNNER_HPP
 #define RUNNER_HPP
 
+#include "Util/MacTextExtract.hpp"
 #include <QProcess>
+#include <memory>
 
 class QElapsedTimer;
 class QTemporaryFile;
@@ -172,9 +174,10 @@ class Runner : public QObject
      */
     void setWorkingDirectory(const QString &tmpFilePath, const QString &sourceFilePath, const QString &lang);
 
-    const int runnerIndex;                   // the index of the testcase
-    QProcess *runProcess = nullptr;          // the process to run the program
-    QTemporaryFile *inputFile = nullptr;     // redirect stdin to this file
+    const int runnerIndex;                              // the index of the testcase
+    QProcess *runProcess = nullptr;                     // the process to run the program
+    std::unique_ptr<Util::PowerActivity> powerActivity; // full speed while the program runs (macOS)
+    QTemporaryFile *inputFile = nullptr;                // redirect stdin to this file
     QTimer *killTimer = nullptr;             // the timer used to kill the process when the time limit is reached
     QElapsedTimer *runTimer = nullptr;       // the timer used to measure how much time did the execution use
     QByteArray processStdout;                // the stdout of the process

@@ -63,6 +63,8 @@ void Runner::run(const QString &tmpFilePath, const QString &sourceFilePath, cons
                                   << INFO_OF(timeLimit));
 
     isDetachedRun = false;
+    if (SettingsHelper::isPowerFullSpeedWhileWorking())
+        powerActivity = std::make_unique<Util::PowerActivity>("Running tests");
 
     if (!QFile::exists(tmpFilePath)) // make sure the source file exists, this usually means the executable file exists
     {
@@ -155,6 +157,7 @@ void Runner::runDetached(const QString &tmpFilePath, const QString &sourceFilePa
 void Runner::onFinished(int exitCode, QProcess::ExitStatus exitStatus)
 {
     const auto timeUsed = runTimer->isValid() ? runTimer->elapsed() : 0;
+    powerActivity.reset(); // let macOS save battery again
     emit runFinished(runnerIndex, processStdout + runProcess->readAllStandardOutput(),
                      processStderr + runProcess->readAllStandardError(), exitCode, timeUsed, timeLimitExceeded);
 }

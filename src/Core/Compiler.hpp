@@ -27,8 +27,10 @@
 #ifndef COMPILER_HPP
 #define COMPILER_HPP
 
+#include "Util/MacTextExtract.hpp"
 #include <QObject>
 #include <QProcess>
+#include <memory>
 
 namespace Core
 {
@@ -118,7 +120,8 @@ class Compiler : public QObject
     void onProcessErrorOccurred(QProcess::ProcessError error);
 
   private:
-    QProcess *compileProcess = nullptr; // the compilation process
+    QProcess *compileProcess = nullptr;                 // the compilation process
+    std::unique_ptr<Util::PowerActivity> powerActivity; // full speed while compiling (macOS)
     QString lang;
 };
 

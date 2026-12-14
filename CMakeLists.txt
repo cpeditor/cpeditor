@@ -265,6 +265,9 @@ add_executable(cpeditor
     src/Util/CompileHints.cpp
     src/Util/CompileHints.hpp
     src/Util/Snippets.cpp
+    src/Util/TestImport.cpp
+    src/Util/TestImport.hpp
+    src/Util/MacTextExtract.hpp
     src/Util/Snippets.hpp
     src/Util/Singleton.hpp
     src/Util/Util.cpp
@@ -333,6 +336,16 @@ target_link_libraries(cpeditor PRIVATE KF6::SyntaxHighlighting)
 if(MSVC)
   target_compile_options(cpeditor PUBLIC "/utf-8")
 endif(MSVC)
+
+# Reading PDFs (PDFKit), images (Vision) and power management: macOS code in Objective-C++
+if(APPLE)
+  target_sources(cpeditor PRIVATE src/Util/MacTextExtract.mm)
+  set_source_files_properties(src/Util/MacTextExtract.mm PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc")
+  target_link_libraries(cpeditor PRIVATE "-framework Foundation" "-framework PDFKit" "-framework Vision"
+                        "-framework ImageIO" "-framework CoreGraphics")
+else()
+  target_sources(cpeditor PRIVATE src/Util/MacTextExtractStub.cpp)
+endif()
 
 if(APPLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
   # Optimise the whole program at link time (faster UI code paths)

@@ -745,8 +745,9 @@ void AppWindow::on_actionOpenContest_triggered()
 
 void AppWindow::on_actionSave_triggered()
 {
-    if (currentWindow() != nullptr)
-        currentWindow()->save(true, tr("Save"));
+    if (currentWindow() != nullptr && currentWindow()->save(true, tr("Save")) &&
+        SettingsHelper::isCompileAndRunOnSave())
+        currentWindow()->compileAndRun();
 }
 
 void AppWindow::on_actionSaveAs_triggered()

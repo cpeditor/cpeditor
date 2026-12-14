@@ -34,10 +34,7 @@
         <string>NSApplication</string>
         <key>NSHighResolutionCapable</key>
         <true/>
-        <!-- Keep full speed in the background (App Nap would slow down compiling and running tests while you
-             are in the browser) -->
-        <key>NSAppSleepDisabled</key>
-        <true/>
+        <!-- App Nap stays on to save battery; CP Editor asks for full speed only while compiling or running -->
         <key>NSSupportsAutomaticGraphicsSwitching</key>
         <true/>
         <!-- Follow the system light / dark appearance -->
