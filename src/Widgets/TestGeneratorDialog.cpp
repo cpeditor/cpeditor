@@ -207,6 +207,7 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     auto *formWidget = new QWidget(scroll);
     buildConstraintsForm(formWidget);
     scroll->setWidget(formWidget);
+    scroll->setMinimumHeight(std::min(260, formWidget->sizeHint().height() + 8));
     auto *constraintsLayout = new QVBoxLayout(constraintsGroup);
     constraintsLayout->addWidget(scroll);
     auto *hint = new QLabel(tr("Write 1e9, 10^9, 2*10^5 or a variable such as n or n-1."), constraintsGroup);
@@ -702,7 +703,13 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (permission.sendImage)
             request.imagePng = image;
         request.cancelled = [this] { return stopRequested; };
-        const auto reply = Util::askGitHubAI(request);
+        auto reply = Util::askGitHubAI(request);
+        if (!reply.ok && !reply.rateLimited && !reply.unauthorized && !reply.cancelled && !stopRequested)
+        {
+            log(reply.error.left(300));
+            log(tr("Trying once more..."));
+            reply = Util::askGitHubAI(request);
+        }
 
         if (reply.rateLimited && SettingsHelper::isTestGeneratorFallbackToMini() && model != MINI_MODEL)
         {

@@ -12,8 +12,10 @@
 #include "Util/GitHubAI.hpp"
 #include "Util/MacTextExtract.hpp"
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -118,12 +120,61 @@ AiReply askGitHubAI(const AiRequest &request)
         return reply;
     }
 
-    const auto choices = QJsonDocument::fromJson(data).object().value("choices").toArray();
-    reply.text =
-        choices.isEmpty() ? QString() : choices[0].toObject().value("message").toObject().value("content").toString();
-    reply.ok = !reply.text.isEmpty();
-    if (!reply.ok)
-        reply.error = "GitHub AI sent an empty answer.";
+    // Keep the last answer for checking (it holds only the AI's reply, never the token)
+    {
+        QFile last(QDir::temp().filePath("cpeditor-github-ai-last-answer.json"));
+        if (last.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            last.write(data);
+    }
+
+    if (data.trimmed() == "OK")
+    {
+        reply.error = QCoreApplication::translate(
+            "Util::GitHubAI", "GitHub Models was shut down by GitHub on July 30, 2026: models.github.ai only answers "
+                              "\"OK\" now. Choose another AI service.");
+        return reply;
+    }
+
+    QJsonParseError parseError{};
+    const QJsonObject root = QJsonDocument::fromJson(data, &parseError).object();
+    const auto choices = root.value("choices").toArray();
+    QString finishReason;
+    for (const auto &choiceValue : choices)
+    {
+        const QJsonObject choice = choiceValue.toObject();
+        const QJsonObject message = choice.value("message").toObject();
+        finishReason = choice.value("finish_reason").toString();
+        const QJsonValue content = message.value("content");
+        if (content.isString())
+        {
+            reply.text += content.toString();
+        }
+        else if (content.isArray()) // content parts: [{"type": "text", "text": "..."}]
+        {
+            for (const auto &part : content.toArray())
+                reply.text += part.toObject().value("text").toString();
+        }
+        if (reply.text.isEmpty() && message.value("refusal").isString())
+            reply.error = "GitHub AI refused: " + message.value("refusal").toString();
+        if (!reply.text.isEmpty())
+            break;
+    }
+    reply.ok = !reply.text.trimmed().isEmpty();
+    if (!reply.ok && reply.error.isEmpty())
+    {
+        if (finishReason == "content_filter")
+            reply.error = "GitHub's content filter blocked the answer. Edit the statement text (remove unusual "
+                          "parts) and try again.";
+        else if (finishReason == "length")
+            reply.error = "GitHub AI ran out of answer length. Shorten the statement text and try again.";
+        else
+            reply.error = QString("GitHub AI sent an empty answer (finish reason: %1%2). The answer was saved in %3. "
+                                  "Start of the answer: %4")
+                              .arg(finishReason.isEmpty() ? QString("none") : finishReason,
+                                   parseError.error != QJsonParseError::NoError ? ", not valid JSON" : "",
+                                   QDir::temp().filePath("cpeditor-github-ai-last-answer.json"),
+                                   QString::fromUtf8(data.left(300)));
+    }
     return reply;
 }
 
