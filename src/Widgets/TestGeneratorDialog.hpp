@@ -43,6 +43,7 @@ struct GeneratorContext
     QString userCode;       // the code in the editor (only run locally, never sent)
     int timeLimitMs = 2000;
     std::function<void(const QList<QPair<QString, QString>> &)> addToPanel;
+    std::function<void(const QString &)> notify; // a message in the Messages panel
 };
 
 class TestGeneratorDialog : public QDialog
@@ -51,11 +52,16 @@ class TestGeneratorDialog : public QDialog
     TestGeneratorDialog(GeneratorContext context, QWidget *parent = nullptr);
 
     void reject() override;
+    bool isRunning() const
+    {
+        return running;
+    }
 
   private:
     void buildConstraintsForm(QWidget *box);
     bool readConstraints(Util::Constraints *constraints);
     void generate();
+    void generateTests();
     void log(const QString &message);
     void setRunning(bool running);
     QString askAi(QString *reference, QString *generator);
@@ -90,6 +96,7 @@ class TestGeneratorDialog : public QDialog
     QPlainTextEdit *logView = nullptr;
     QPushButton *generateButton = nullptr, *stopButton = nullptr;
 
+    QString lastCompileErrors;
     bool running = false;
     bool stopRequested = false;
 };

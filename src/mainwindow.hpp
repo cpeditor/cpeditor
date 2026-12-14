@@ -20,6 +20,7 @@
 
 #include "Widgets/TestCase.hpp"
 #include <QMainWindow>
+#include <QPointer>
 
 class AppWindow;
 class MessageLogger;
@@ -57,6 +58,7 @@ struct CompanionData;
 namespace Widgets
 {
 class ComplexityPanel;
+class TestGeneratorDialog;
 } // namespace Widgets
 
 namespace FakeVim
@@ -281,6 +283,7 @@ class MainWindow : public QMainWindow
     // Test generator and complexity tool
     QTabWidget *messageTabs = nullptr;
     Widgets::ComplexityPanel *complexityPanel = nullptr;
+    QPointer<Widgets::TestGeneratorDialog> generatorDialog;
     QString problemStatement; // from Competitive Companion or an imported PDF / text file
     QString statementFile;    // an imported PDF or image
     int memoryLimitMb = 0;    // from Competitive Companion, 0: the setting

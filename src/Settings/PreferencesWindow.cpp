@@ -283,7 +283,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                    "Test Generator/Largest", "Test Generator/All Equal", "Test Generator/Sorted",
                    "Test Generator/Reverse Sorted", "Test Generator/Many Tiny", "Test Generator/Random",
                    "Test Generator/Use GitHub AI", "Test Generator/Model", "Test Generator/Fallback To Mini",
-                   "Test Generator/Show AI Code"})
+                   "Test Generator/Show AI Code", "Test Generator/Ask Before Sending"})
             .page(TRKEY("Complexity"), {"Complexity/Enable", "Complexity/Memory Limit", "Complexity/AI Explanation"})
             .page(TRKEY("Problem Templates"), {"Competitive Companion/Contest Template",
                 "Competitive Companion/Codeforces Template", "Competitive Companion/CodeChef Template",

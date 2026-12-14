@@ -10,7 +10,7 @@
  */
 
 #include "Widgets/ComplexityPanel.hpp"
-#include "Util/GitHubAI.hpp"
+#include "Util/AiClient.hpp"
 #include "Util/MacTextExtract.hpp"
 #include "Util/ProgramRunner.hpp"
 #include "Util/TestGenerator.hpp"
@@ -720,7 +720,7 @@ ComplexityPanel::ComplexityPanel(std::function<Context()> contextProvider, QWidg
     stopButton = new QPushButton(tr("Stop"), this);
     stopButton->setEnabled(false);
     aiButton = new QPushButton(tr("Explain with AI"), this);
-    aiButton->setToolTip(tr("Sends your code and the measurements to GitHub Models (asks your permission first)"));
+    aiButton->setToolTip(tr("Sends your code and the measurements to Gemini"));
     controls->addWidget(analyseButton);
     controls->addWidget(stopButton);
     controls->addWidget(aiButton);
@@ -1114,27 +1114,31 @@ void ComplexityPanel::explainWithAi()
                 .arg(ctx.code);
 
     const QString model = SettingsHelper::getTestGeneratorModel();
-    const auto permission = askAiPermission(this, model, text, QByteArray());
-    if (!permission.allowed)
-        return;
-    const QString token = gitHubToken(this);
-    if (token.isEmpty())
+    if (SettingsHelper::isTestGeneratorAskBeforeSending())
+    {
+        const auto permission = askAiPermission(this, model, text, QByteArray());
+        if (!permission.allowed)
+            return;
+        text = permission.text;
+    }
+    const QString key = aiKey(this);
+    if (key.isEmpty())
         return;
 
     auto aliveFlag = alive;
     setRunning(true);
     progress->setRange(0, 0);
     aiText->setVisible(true);
-    aiText->setPlainText(tr("Asking GitHub AI (%1)...").arg(model));
+    aiText->setPlainText(tr("Asking Gemini (%1)...").arg(model));
     Util::AiRequest request;
-    request.token = token;
+    request.key = key;
     request.model = model;
+    request.reasoningEffort = "low";
     request.system = "You are an expert competitive programmer. Answer in under 200 words, in Markdown: the time "
                      "complexity, the space complexity, the line(s) that dominate, and the fix if it is too slow.";
-    request.user = permission.text;
-    request.maxTokens = 1200;
+    request.user = text;
     request.cancelled = [aliveFlag, this] { return !*aliveFlag || stopRequested; };
-    const auto reply = Util::askGitHubAI(request);
+    const auto reply = Util::askAI(request);
     if (!*aliveFlag)
         return;
     if (reply.ok)

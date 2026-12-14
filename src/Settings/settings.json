@@ -958,7 +958,7 @@
   },
   {
       "name": "Test Generator/Use GitHub AI",
-      "desc": "Use GitHub AI (free) for a smart generator and a reference solution",
+      "desc": "Use Gemini (free Google AI) for a smart generator and a reference solution",
       "type": "bool",
       "default": false,
       "depends": [
@@ -966,25 +966,23 @@
               "name": "Test Generator/Enable"
           }
       ],
-      "tip": "Sends only the problem statement and samples to GitHub Models (free with your GitHub account) and asks for an input generator and a correct solution. CP Editor asks your permission and shows the exact text every time.\nThe solution must pass every sample before it is used; the programs run on your Mac in a sandbox (no internet, no access to your files).\nYour code and your files are never sent."
+      "tip": "Sends only the problem statement and samples to Google Gemini (free API key from aistudio.google.com) and asks for an input generator and a correct solution.\nThe solution must pass every sample before it is used; the programs run on your Mac in a sandbox (no internet, no access to your files).\nYour code and your files are never sent."
   },
   {
       "name": "Test Generator/Model",
-      "desc": "GitHub AI model",
+      "desc": "Gemini model",
       "type": "QString",
-      "default": "openai/gpt-4.1",
-      "ui": "QComboBox",
-      "param": "QStringList {\"openai/gpt-4.1\", \"openai/gpt-4.1-mini\", \"openai/gpt-4o\", \"openai/gpt-4o-mini\"}",
+      "default": "gemini-3.8-flash",
       "depends": [
           {
               "name": "Test Generator/Use GitHub AI"
           }
       ],
-      "tip": "openai/gpt-4.1: best for problems (about 50 requests a day for free).\nopenai/gpt-4.1-mini: more requests (about 150 a day), a little weaker."
+      "tip": "The Gemini model name. If Google retires it, CP Editor switches to the newest Flash model automatically."
   },
   {
       "name": "Test Generator/Fallback To Mini",
-      "desc": "When the daily limit is reached, use gpt-4.1-mini",
+      "desc": "When the free limit is reached, try the Flash-Lite model",
       "type": "bool",
       "default": true,
       "depends": [
@@ -992,7 +990,7 @@
               "name": "Test Generator/Use GitHub AI"
           }
       ],
-      "tip": "If GitHub says the free limit of the chosen model is reached, the same request is sent to openai/gpt-4.1-mini (asks your permission again)."
+      "tip": "Flash-Lite has its own free limit, so you can keep generating when the Flash limit is used up."
   },
   {
       "name": "Test Generator/Show AI Code",
@@ -1004,7 +1002,19 @@
               "name": "Test Generator/Use GitHub AI"
           }
       ],
-      "tip": "Shows the generator and the reference solution, and runs them only after you click Run. They always run in a sandbox."
+      "tip": "Shows the reference solution before running it (only while the window is open). AI code always runs in a sandbox."
+  },
+  {
+      "name": "Test Generator/Ask Before Sending",
+      "desc": "Ask before each request to Gemini",
+      "type": "bool",
+      "default": false,
+      "depends": [
+          {
+              "name": "Test Generator/Use GitHub AI"
+          }
+      ],
+      "tip": "On: shows exactly what will be sent and asks every time.\nOff: sends the statement and samples without asking (your code is never sent by the generator)."
   },
   {
       "name": "Complexity/Enable",
@@ -1028,7 +1038,7 @@
   },
   {
       "name": "Complexity/AI Explanation",
-      "desc": "Allow asking GitHub AI to explain the complexity",
+      "desc": "Allow asking Gemini to explain the complexity",
       "type": "bool",
       "default": false,
       "depends": [
@@ -1036,7 +1046,7 @@
               "name": "Complexity/Enable"
           }
       ],
-      "tip": "Shows an \"Explain with AI\" button. It sends your code and the measurements to GitHub Models, so it always asks your permission first and shows the exact text."
+      "tip": "Shows an \"Explain with AI\" button. It sends your code and the measurements to Gemini when you click it."
   },
   {
     "name": "Hotkey/Format",

@@ -51,6 +51,7 @@
 #include <QJsonValue>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QPointer>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScrollBar>
@@ -156,6 +157,8 @@ MainWindow::~MainWindow()
     delete cftool;
     delete tmpDir;
     delete liveCheckDir;
+    if (generatorDialog != nullptr && !generatorDialog->isRunning())
+        generatorDialog->deleteLater();
 
     delete ui;
     delete autoSaveTimer;
@@ -1714,6 +1717,13 @@ void MainWindow::showTestGenerator()
         log->warn(tr("Test Generator"), tr("The test generator works with C++ files."), false);
         return;
     }
+    if (generatorDialog != nullptr)
+    {
+        generatorDialog->show();
+        generatorDialog->raise();
+        generatorDialog->activateWindow();
+        return;
+    }
     const auto samples = sampleTests();
     Widgets::GeneratorContext context;
     context.problemName = problemName.isEmpty() ? getTabTitle(false, false) : problemName;
@@ -1732,8 +1742,20 @@ void MainWindow::showTestGenerator()
         for (const auto &test : tests)
             testcases->addTestCase(test.first, test.second);
     };
-    Widgets::TestGeneratorDialog dialog(context, this);
-    dialog.exec();
+    QPointer<MainWindow> self(this);
+    context.notify = [self](const QString &message) {
+        if (self)
+            self->log->info(tr("Test Generator"), message);
+    };
+    auto add = context.addToPanel;
+    context.addToPanel = [self, add](const QList<QPair<QString, QString>> &tests) {
+        if (self) // the tab may have been closed while generating
+            add(tests);
+    };
+    // A separate window (not owned by this tab) so it can keep working in the background
+    generatorDialog = new Widgets::TestGeneratorDialog(context, nullptr);
+    generatorDialog->setAttribute(Qt::WA_DeleteOnClose);
+    generatorDialog->show();
 }
 
 void MainWindow::applyComplexityMode()

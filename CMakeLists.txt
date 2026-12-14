@@ -271,8 +271,8 @@ add_executable(cpeditor
     src/Util/TestGenerator.hpp
     src/Util/ProgramRunner.cpp
     src/Util/ProgramRunner.hpp
-    src/Util/GitHubAI.cpp
-    src/Util/GitHubAI.hpp
+    src/Util/AiClient.cpp
+    src/Util/AiClient.hpp
     src/Widgets/AiPermission.cpp
     src/Widgets/AiPermission.hpp
     src/Widgets/ComplexityPanel.cpp

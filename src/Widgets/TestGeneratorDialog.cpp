@@ -10,7 +10,7 @@
  */
 
 #include "Widgets/TestGeneratorDialog.hpp"
-#include "Util/GitHubAI.hpp"
+#include "Util/AiClient.hpp"
 #include "Util/MacTextExtract.hpp"
 #include "Util/ProgramRunner.hpp"
 #include "Widgets/AiPermission.hpp"
@@ -49,7 +49,6 @@ namespace Widgets
 {
 namespace
 {
-const QString MINI_MODEL = "openai/gpt-4.1-mini";
 
 const QList<Util::Shape> &allShapes()
 {
@@ -190,11 +189,11 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
         formatLabel->setText(tr("<b>Input format:</b> %1").arg(format.describe().toHtmlEscaped()));
     else if (inputs.isEmpty())
         formatLabel->setText(tr("<b>No sample input.</b> Add a sample test first%1.")
-                                 .arg(aiEnabled ? tr(", or use the GitHub AI generator") : QString()));
+                                 .arg(aiEnabled ? tr(", or use the Gemini generator") : QString()));
     else
         formatLabel->setText(tr("<b>The input format could not be worked out from the samples.</b>%1")
-                                 .arg(aiEnabled ? tr(" Use the GitHub AI generator.")
-                                                : tr(" Turn on GitHub AI in Preferences > Test Generator for a "
+                                 .arg(aiEnabled ? tr(" Use the Gemini generator.")
+                                                : tr(" Turn on Gemini in Preferences > Test Generator for a "
                                                      "smart generator.")));
     layout->addWidget(formatLabel);
 
@@ -244,15 +243,15 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     inputSource = new QComboBox(this);
     inputSource->addItem(tr("Built-in generator (on this Mac)"), "local");
     if (aiEnabled)
-        inputSource->addItem(tr("GitHub AI generator program (runs on this Mac, sandboxed)"), "ai");
+        inputSource->addItem(tr("Gemini generator program (runs on this Mac, sandboxed)"), "ai");
     if (!format.isValid() && aiEnabled)
         inputSource->setCurrentIndex(1);
     options->addRow(tr("Inputs from:"), inputSource);
 
     expectedSource = new QComboBox(this);
     if (aiEnabled)
-        expectedSource->addItem(tr("GitHub AI reference solution (must pass the samples)"), "ai");
-    expectedSource->addItem(tr("My current code (on this Mac)"), "mine");
+        expectedSource->addItem(tr("Gemini reference solution (must pass the samples)"), "ai");
+    expectedSource->addItem(tr("My current code (not checked: copies its output)"), "mine");
     expectedSource->addItem(tr("Leave empty"), "none");
     if (!aiEnabled)
         expectedSource->setCurrentIndex(1);
@@ -262,21 +261,22 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     {
         auto *tokenRow = new QHBoxLayout();
         auto *modelLabel = new QLabel(tr("Model: %1").arg(SettingsHelper::getTestGeneratorModel()), this);
-        auto *setToken = new QPushButton(tr("Set GitHub Token..."), this);
-        auto *forgetToken = new QPushButton(tr("Forget Token"), this);
+        modelLabel->setToolTip(tr("Change it in Preferences > Extensions > Test Generator"));
+        auto *setToken = new QPushButton(tr("Set Gemini Key..."), this);
+        auto *forgetToken = new QPushButton(tr("Forget Key"), this);
         connect(setToken, &QPushButton::clicked, this, [this] {
-            if (setGitHubToken(this))
-                log(tr("The GitHub token is saved in your Keychain."));
+            if (setAiKey(this))
+                log(tr("The Gemini API key is saved in your Keychain."));
         });
         connect(forgetToken, &QPushButton::clicked, this, [this] {
-            Util::removeGitHubToken();
-            log(tr("The GitHub token was removed from your Keychain."));
+            Util::removeAiKey();
+            log(tr("The Gemini API key was removed from your Keychain."));
         });
         tokenRow->addWidget(modelLabel);
         tokenRow->addStretch();
         tokenRow->addWidget(setToken);
         tokenRow->addWidget(forgetToken);
-        options->addRow(tr("GitHub AI:"), tokenRow);
+        options->addRow(tr("Gemini:"), tokenRow);
     }
 
     destination = new QComboBox(this);
@@ -370,7 +370,10 @@ void TestGeneratorDialog::reject()
 {
     if (running)
     {
-        stopRequested = true;
+        // Keep working in the background: the tests appear in the panel when they are ready
+        hide();
+        if (ctx.notify)
+            ctx.notify(tr("Generating tests in the background. They will be added when they are ready."));
         return;
     }
     QDialog::reject();
@@ -551,6 +554,8 @@ bool TestGeneratorDialog::readConstraints(Util::Constraints *constraints)
 void TestGeneratorDialog::log(const QString &message)
 {
     logView->appendPlainText(message);
+    if (!isVisible() && ctx.notify) // working in the background: show it in the Messages panel
+        ctx.notify(message);
 }
 
 void TestGeneratorDialog::setRunning(bool on)
@@ -581,6 +586,7 @@ bool TestGeneratorDialog::compile(const QString &code, const QString &name, QStr
     if (!Util::compileCpp(ctx.compileCommand, SettingsHelper::getLiveCheckCompiler(), source, *binary, &errors,
                           [this] { return stopRequested; }))
     {
+        lastCompileErrors = errors;
         if (!stopRequested)
             log(tr("Compiling %1 failed:\n%2").arg(name, errors.left(1500)));
         return false;
@@ -678,52 +684,83 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         }
     }
 
-    QString model = SettingsHelper::getTestGeneratorModel();
-    auto permission = askAiPermission(
-        this, model, text, image,
-        tr("If the solution fails a sample, ask again automatically up to 3 times (sends only the AI's own code and "
-           "the failing sample)"));
-    if (!permission.allowed)
-        return tr("Cancelled: nothing was sent.");
-    const QString token = gitHubToken(this);
-    if (token.isEmpty())
-        return tr("No GitHub token: nothing was sent.");
+    QString model = SettingsHelper::getTestGeneratorModel().trimmed();
+    if (model.isEmpty())
+        model = "gemini-3.8-flash";
+    AiPermission permission;
+    permission.text = text;
+    permission.sendImage = !image.isEmpty();
+    permission.allowRetries = true;
+    if (SettingsHelper::isTestGeneratorAskBeforeSending())
+    {
+        permission = askAiPermission(this, model, text, image,
+                                     tr("If the solution fails a sample, ask again automatically up to 3 times "
+                                        "(sends only the AI's own code and the failing sample)"));
+        if (!permission.allowed)
+            return tr("Cancelled: nothing was sent.");
+    }
+    const QString key = aiKey(this);
+    if (key.isEmpty())
+        return tr("No Gemini API key: nothing was sent.");
+
+    QStringList models; // filled only when needed
+    auto switchModel = [&](bool lite) -> bool {
+        if (models.isEmpty())
+            models = Util::listAiModels(key);
+        const QString other = Util::pickAiModel(models, lite);
+        if (other.isEmpty() || other == model)
+            return false;
+        log(tr("Switching to %1.").arg(other));
+        model = other;
+        return true;
+    };
 
     QString extra;
     const bool needReference = expectedSource->currentData().toString() == "ai";
+    int switches = 0;
     for (int attempt = 0; attempt < 4; ++attempt)
     {
-        log(attempt == 0 ? tr("Asking GitHub AI (%1)...").arg(model)
-                         : tr("Asking GitHub AI again (%1 of 3)...").arg(attempt));
+        log(attempt == 0 ? tr("Sending the statement and samples to Gemini (%1)...").arg(model)
+                         : tr("Asking Gemini again (%1 of 3)...").arg(attempt));
         Util::AiRequest request;
-        request.token = token;
+        request.key = key;
         request.model = model;
         request.system = SYSTEM_PROMPT;
         request.user = permission.text + extra;
+        request.reasoningEffort = "medium";
         if (permission.sendImage)
             request.imagePng = image;
         request.cancelled = [this] { return stopRequested; };
-        auto reply = Util::askGitHubAI(request);
-        if (!reply.ok && !reply.rateLimited && !reply.unauthorized && !reply.cancelled && !stopRequested)
+        auto reply = Util::askAI(request);
+        if (!reply.ok && !reply.rateLimited && !reply.unauthorized && !reply.modelMissing && !reply.cancelled &&
+            !stopRequested)
         {
             log(reply.error.left(300));
             log(tr("Trying once more..."));
-            reply = Util::askGitHubAI(request);
+            reply = Util::askAI(request);
         }
 
-        if (reply.rateLimited && SettingsHelper::isTestGeneratorFallbackToMini() && model != MINI_MODEL)
+        // An old model name: use the newest Flash and remember it
+        if (reply.modelMissing && switches < 2 && switchModel(false))
         {
-            log(reply.error);
-            const auto again =
-                askAiPermission(this, MINI_MODEL, request.user, permission.sendImage ? image : QByteArray());
-            if (!again.allowed)
-                return tr("Cancelled.");
-            model = MINI_MODEL;
-            permission.text = again.text;
-            extra.clear();
+            SettingsHelper::setTestGeneratorModel(model);
+            ++switches;
             --attempt;
             continue;
         }
+        // The free limit of this model: try Flash-Lite, which has its own limit
+        if (reply.rateLimited && SettingsHelper::isTestGeneratorFallbackToMini() && switches < 2)
+        {
+            log(reply.error);
+            if (switchModel(true))
+            {
+                ++switches;
+                --attempt;
+                continue;
+            }
+        }
+        if (reply.unauthorized)
+            Util::removeAiKey(); // ask for a new key next time
         if (!reply.ok)
             return reply.error;
 
@@ -734,9 +771,10 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (!needReference)
             return QString();
         if (reference->isEmpty())
-            return tr("GitHub AI did not send a reference solution.");
+            return tr("Gemini did not send a reference solution.");
 
-        if (SettingsHelper::isTestGeneratorShowAICode() && !reviewAiCode(this, tr("Reference solution"), *reference))
+        if (SettingsHelper::isTestGeneratorShowAICode() && isVisible() &&
+            !reviewAiCode(this, tr("Reference solution"), *reference))
             return tr("Cancelled: the AI's code was not run.");
         QString binary;
         QString failure;
@@ -744,7 +782,8 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         {
             if (stopRequested)
                 return tr("Stopped.");
-            failure = "Your REFERENCE solution does not compile with g++ -std=c++17.\n";
+            failure =
+                "Your REFERENCE solution does not compile with g++ -std=c++17:\n" + lastCompileErrors.left(1500) + "\n";
         }
         else if (verifyReference(binary, &failure))
         {
@@ -758,6 +797,8 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         log(failure.section('\n', 0, 0));
         if (!permission.allowRetries || attempt == 3)
         {
+            if (!isVisible()) // working in the background: do not use an unchecked solution
+                return tr("The AI's solution does not match the samples, so the expected outputs are left empty.");
             const auto answer = QMessageBox::question(
                 this, tr("Reference solution"),
                 tr("The AI's solution does not match the samples:\n\n%1\nUse it anyway? (Problems that accept several "
@@ -773,6 +814,13 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
 }
 
 void TestGeneratorDialog::generate()
+{
+    generateTests();
+    if (!running && !isVisible())
+        deleteLater(); // it worked in the background: done
+}
+
+void TestGeneratorDialog::generateTests()
 {
     if (running)
         return;
@@ -844,7 +892,7 @@ void TestGeneratorDialog::generate()
         {
             if (generator.isEmpty())
             {
-                log(tr("GitHub AI did not send a generator."));
+                log(tr("Gemini did not send a generator."));
                 setRunning(false);
                 return;
             }

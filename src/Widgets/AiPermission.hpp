@@ -28,18 +28,18 @@ struct AiPermission
 };
 
 /**
- * Shows exactly what will be sent to GitHub Models and asks "Allow once" / "Cancel".
+ * Shows exactly what will be sent to Gemini and asks "Allow once" / "Cancel".
  * The text can be edited before sending. retriesNote: when not empty, a check box allows the automatic retries it
  * describes.
  */
 AiPermission askAiPermission(QWidget *parent, const QString &model, const QString &text, const QByteArray &image,
                              const QString &retriesNote = QString());
 
-// The GitHub token from the Keychain; asks for it (once) when there is none. Empty when the user cancels.
-QString gitHubToken(QWidget *parent);
+// The Gemini API key from the Keychain; asks for it (once) when there is none. Empty when the user cancels.
+QString aiKey(QWidget *parent);
 
-// Asks for a new token and keeps it in the Keychain
-bool setGitHubToken(QWidget *parent);
+// Asks for a new key and keeps it in the Keychain
+bool setAiKey(QWidget *parent);
 
 // Shows code from the AI; returns true when the user clicks Run
 bool reviewAiCode(QWidget *parent, const QString &title, const QString &code);
