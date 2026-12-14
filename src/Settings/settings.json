@@ -961,9 +961,21 @@
       "desc": "AI service",
       "type": "QString",
       "default": "Gemini",
-      "ui": "QComboBox",
-      "param": "QStringList {\"Gemini\", \"Groq\", \"OpenAI\", \"Claude\"}",
-      "tip": "The AI used by the test generator, \"Ask the AI\" and the complexity explanation.\nGemini: free key at aistudio.google.com. Groq: free key at console.groq.com. OpenAI and Claude: paid keys.\nSet the key in the test generator window (AI tab > Set Key); it is kept in your Mac's Keychain."
+      "tip": "The AI used by the test generator, \"Ask the AI\" and the complexity explanation. Chosen in the test generator window (AI tab)."
+  },
+  {
+      "name": "AI/Custom Providers",
+      "desc": "Custom AI services",
+      "type": "QString",
+      "default": "",
+      "tip": "Your own OpenAI-compatible services (NVIDIA, Cloudflare, OpenRouter...), added with the + button in the AI tab. Their keys are kept in your Mac's Keychain."
+  },
+  {
+      "name": "AI/Backup Models",
+      "desc": "Backup models",
+      "type": "QString",
+      "default": "",
+      "tip": "The models tried, in order, when the free limit is reached; chosen with \"Backups...\" in the AI tab."
   },
   {
       "name": "AI/Gemini Model",

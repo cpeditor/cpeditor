@@ -44,6 +44,13 @@ QString baseUrl(const QString &provider)
     const QString test = qEnvironmentVariable("CPEDITOR_AI_TEST_URL");
     if (!test.isEmpty())
         return test;
+    if (provider.startsWith("custom:"))
+    {
+        QString url = aiProvider(provider).baseUrl.trimmed();
+        if (url.endsWith("/chat/completions"))
+            url.chop(16);
+        return url.endsWith('/') ? url : url + '/';
+    }
     if (provider == "Groq")
         return "https://api.groq.com/openai/v1/";
     if (provider == "OpenAI")
@@ -107,34 +114,127 @@ bool acceptsReasoningEffort(const QString &provider, const QString &model)
     return false;
 }
 
-bool readsPictures(const QString &provider, const QString &model)
+QJsonArray customProviders()
 {
+    return QJsonDocument::fromJson(SettingsManager::get("AI/Custom Providers").toString().toUtf8()).array();
+}
+
+void setCustomProviders(const QJsonArray &list)
+{
+    SettingsManager::set("AI/Custom Providers", QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact)));
+}
+
+QString displayName(const QString &provider)
+{
+    return aiProvider(provider).name;
+}
+} // namespace
+
+bool aiReadsPictures(const QString &provider, const QString &model)
+{
+    if (provider.startsWith("custom:"))
+        return aiProvider(provider).photos;
     if (provider == "Groq")
         return model.contains("qwen") || model.contains("llama-4") || model.contains("vision") ||
                model.contains("scout") || model.contains("maverick");
     return true; // Gemini, current OpenAI and Claude models read pictures
 }
-} // namespace
 
-const QList<AiProvider> &aiProviders()
+QList<AiProvider> aiProviders()
 {
-    static const QList<AiProvider> providers = {
+    static const QList<AiProvider> builtIn = {
         {"Gemini", "Google AI Studio (Gemini)", "https://aistudio.google.com/apikey", "gemini-3.8-flash", QString()},
         {"Groq", "Groq", "https://console.groq.com/keys", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"},
         {"OpenAI", "OpenAI", "https://platform.openai.com/api-keys", "gpt-6.2-sol", QString()},
         {"Claude", "Claude (Anthropic)", "https://console.anthropic.com/settings/keys", "claude-sonnet-5-5", QString()},
     };
+    QList<AiProvider> providers = builtIn;
+    for (const auto &value : customProviders())
+    {
+        const QJsonObject o = value.toObject();
+        AiProvider p;
+        p.name = o.value("name").toString().trimmed();
+        if (p.name.isEmpty())
+            continue;
+        p.id = customAiProviderId(p.name);
+        p.baseUrl = o.value("url").toString().trimmed();
+        p.defaultModel = o.value("model").toString().trimmed();
+        p.photos = o.value("photos").toBool(false);
+        p.custom = true;
+        providers.push_back(p);
+    }
     return providers;
 }
 
-const AiProvider &aiProvider(const QString &id)
+AiProvider aiProvider(const QString &id)
 {
-    for (const auto &p : aiProviders())
+    const auto providers = aiProviders();
+    for (const auto &p : providers)
     {
         if (p.id == id)
             return p;
     }
-    return aiProviders().first();
+    return providers.first();
+}
+
+QString customAiProviderId(const QString &name)
+{
+    return "custom:" + name.trimmed();
+}
+
+void saveCustomAiProvider(const AiProvider &provider)
+{
+    QJsonArray list = customProviders();
+    const QJsonObject entry{{"name", provider.name.trimmed()},
+                            {"url", provider.baseUrl.trimmed()},
+                            {"model", provider.defaultModel.trimmed()},
+                            {"photos", provider.photos}};
+    for (int i = 0; i < list.size(); ++i)
+    {
+        if (customAiProviderId(list.at(i).toObject().value("name").toString()) == customAiProviderId(provider.name))
+        {
+            list.replace(i, entry);
+            setCustomProviders(list);
+            return;
+        }
+    }
+    list.append(entry);
+    setCustomProviders(list);
+}
+
+void removeCustomAiProvider(const QString &id)
+{
+    QJsonArray list = customProviders();
+    for (int i = list.size() - 1; i >= 0; --i)
+    {
+        if (customAiProviderId(list.at(i).toObject().value("name").toString()) == id)
+            list.removeAt(i);
+    }
+    setCustomProviders(list);
+    setBackupAiModels(id, {});
+}
+
+QStringList backupAiModels(const QString &provider)
+{
+    const QJsonObject all =
+        QJsonDocument::fromJson(SettingsManager::get("AI/Backup Models").toString().toUtf8()).object();
+    QStringList models;
+    for (const auto &v : all.value(provider).toArray())
+    {
+        if (!v.toString().trimmed().isEmpty())
+            models.push_back(v.toString().trimmed());
+    }
+    return models;
+}
+
+void setBackupAiModels(const QString &provider, const QStringList &models)
+{
+    QJsonObject all = QJsonDocument::fromJson(SettingsManager::get("AI/Backup Models").toString().toUtf8()).object();
+    if (models.isEmpty())
+        all.remove(provider);
+    else
+        all.insert(provider, QJsonArray::fromStringList(models));
+    SettingsManager::set("AI/Backup Models", QString::fromUtf8(QJsonDocument(all).toJson(QJsonDocument::Compact)));
 }
 
 QString currentAiProvider()
@@ -144,12 +244,23 @@ QString currentAiProvider()
 
 QString currentAiModel(const QString &provider)
 {
+    if (provider.startsWith("custom:"))
+        return aiProvider(provider).defaultModel;
     const QString model = SettingsManager::get(QString("AI/%1 Model").arg(provider)).toString().trimmed();
     return model.isEmpty() ? aiProvider(provider).defaultModel : model;
 }
 
 void setCurrentAiModel(const QString &provider, const QString &model)
 {
+    if (provider.startsWith("custom:"))
+    {
+        AiProvider p = aiProvider(provider);
+        if (p.id != provider)
+            return;
+        p.defaultModel = model;
+        saveCustomAiProvider(p);
+        return;
+    }
     SettingsManager::set(QString("AI/%1 Model").arg(provider), model);
 }
 
@@ -157,22 +268,35 @@ AiReply askAI(const AiRequest &request)
 {
     AiReply reply;
     const bool claude = request.provider == "Claude";
+    const QString name = displayName(request.provider);
     QString model = request.model;
-    if (!request.imagePng.isEmpty() && !readsPictures(request.provider, model) &&
-        !aiProvider(request.provider).visionModel.isEmpty())
-        model = aiProvider(request.provider).visionModel; // this model cannot read the photo
+    QByteArray image = request.imagePng;
+    QString user = request.user;
+    if (!image.isEmpty() && !aiReadsPictures(request.provider, model))
+    {
+        if (!aiProvider(request.provider).visionModel.isEmpty())
+        {
+            model = aiProvider(request.provider).visionModel; // this model cannot read the photo
+        }
+        else
+        {
+            image.clear(); // a custom service marked "no photos": send the text only
+            reply.photoDropped = true;
+            user += "\n\n(A photo was attached, but this model cannot read pictures; use the text above.)";
+        }
+    }
 
     QJsonObject body{{"model", model}};
     if (claude)
     {
         QJsonArray content;
-        if (!request.imagePng.isEmpty())
+        if (!image.isEmpty())
             content.append(
                 QJsonObject{{"type", "image"},
                             {"source", QJsonObject{{"type", "base64"},
                                                    {"media_type", "image/png"},
-                                                   {"data", QString::fromLatin1(request.imagePng.toBase64())}}}});
-        content.append(QJsonObject{{"type", "text"}, {"text", request.user}});
+                                                   {"data", QString::fromLatin1(image.toBase64())}}}});
+        content.append(QJsonObject{{"type", "text"}, {"text", user}});
         body["system"] = request.system;
         body["max_tokens"] = 16000;
         body["messages"] = QJsonArray{QJsonObject{{"role", "user"}, {"content", content}}};
@@ -181,18 +305,18 @@ AiReply askAI(const AiRequest &request)
     {
         QJsonArray messages;
         messages.append(QJsonObject{{"role", "system"}, {"content", request.system}});
-        if (request.imagePng.isEmpty())
+        if (image.isEmpty())
         {
-            messages.append(QJsonObject{{"role", "user"}, {"content", request.user}});
+            messages.append(QJsonObject{{"role", "user"}, {"content", user}});
         }
         else
         {
             QJsonArray content;
-            content.append(QJsonObject{{"type", "text"}, {"text", request.user}});
+            content.append(QJsonObject{{"type", "text"}, {"text", user}});
             content.append(QJsonObject{
                 {"type", "image_url"},
                 {"image_url",
-                 QJsonObject{{"url", "data:image/png;base64," + QString::fromLatin1(request.imagePng.toBase64())}}}});
+                 QJsonObject{{"url", "data:image/png;base64," + QString::fromLatin1(image.toBase64())}}}});
             messages.append(QJsonObject{{"role", "user"}, {"content", content}});
         }
         body["messages"] = messages;
@@ -210,7 +334,7 @@ AiReply askAI(const AiRequest &request)
     {
         reply.cancelled = request.cancelled && request.cancelled();
         reply.error =
-            reply.cancelled ? tr("Stopped.") : tr("%1 did not answer within 5 minutes.").arg(request.provider);
+            reply.cancelled ? tr("Stopped.") : tr("%1 did not answer within 5 minutes.").arg(name);
         network->abort();
         network->deleteLater();
         return reply;
@@ -228,12 +352,12 @@ AiReply askAI(const AiRequest &request)
             message.contains("quota", Qt::CaseInsensitive))
         {
             reply.rateLimited = true;
-            reply.error = tr("The free limit of %1 (%2) is reached for now: %3").arg(request.provider, model, message);
+            reply.error = tr("The free limit of %1 (%2) is reached for now: %3").arg(name, model, message);
         }
         else if (status == 401 || status == 403 || message.contains("API key", Qt::CaseInsensitive))
         {
             reply.unauthorized = true;
-            reply.error = tr("%1 refused the API key. Set a new key. (%2)").arg(request.provider, message);
+            reply.error = tr("%1 refused the API key. Set a new key. (%2)").arg(name, message);
         }
         else if (status == 404 || (message.contains("model", Qt::CaseInsensitive) &&
                                    (message.contains("not found", Qt::CaseInsensitive) ||
@@ -246,7 +370,7 @@ AiReply askAI(const AiRequest &request)
         else
         {
             reply.error = tr("%1 request failed (%2): %3")
-                              .arg(request.provider)
+                              .arg(name)
                               .arg(status)
                               .arg(message.isEmpty() ? (status == 0 ? networkError : QString::fromUtf8(data.left(300)))
                                                      : message);
@@ -284,7 +408,7 @@ AiReply askAI(const AiRequest &request)
                     reply.text += part.toObject().value("text").toString();
             }
             if (reply.text.isEmpty() && message.value("refusal").isString())
-                reply.error = tr("%1 refused: %2").arg(request.provider, message.value("refusal").toString());
+                reply.error = tr("%1 refused: %2").arg(name, message.value("refusal").toString());
             if (!reply.text.isEmpty())
                 break;
         }
@@ -294,12 +418,12 @@ AiReply askAI(const AiRequest &request)
     {
         if (finishReason == "content_filter" || finishReason == "refusal")
             reply.error =
-                tr("%1's safety filter blocked the answer. Edit the text and try again.").arg(request.provider);
+                tr("%1's safety filter blocked the answer. Edit the text and try again.").arg(name);
         else if (finishReason == "length" || finishReason == "max_tokens")
-            reply.error = tr("%1 ran out of answer length. Shorten the text and try again.").arg(request.provider);
+            reply.error = tr("%1 ran out of answer length. Shorten the text and try again.").arg(name);
         else
             reply.error = tr("%1 sent an empty answer (finish reason: %2%3). Start of the answer: %4")
-                              .arg(request.provider, finishReason.isEmpty() ? QString("none") : finishReason,
+                              .arg(name, finishReason.isEmpty() ? QString("none") : finishReason,
                                    parseError.error != QJsonParseError::NoError ? ", not valid JSON" : "",
                                    QString::fromUtf8(data.left(300)));
     }
@@ -335,6 +459,8 @@ QString pickAiModel(const QString &provider, const QStringList &models, bool lig
 {
     if (models.isEmpty())
         return QString();
+    if (provider.startsWith("custom:"))
+        return QString(); // custom services: only the backup models you chose
     // The model with the highest version number among the names that match
     auto newest = [&models](const QRegularExpression &pattern) {
         QString best;

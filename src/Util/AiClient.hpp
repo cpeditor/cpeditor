@@ -23,15 +23,31 @@ namespace Util
 // An AI service you have an API key for
 struct AiProvider
 {
-    QString id;           // "Gemini", "Groq", "OpenAI", "Claude" (also the value of the AI/Provider setting)
+    QString id;           // "Gemini", "Groq", "OpenAI", "Claude", or "custom:<name>" (the AI/Provider setting)
     QString name;         // shown to you
-    QString keyUrl;       // where to get a key
+    QString keyUrl;       // where to get a key (empty for custom ones)
     QString defaultModel; // a good model for code
     QString visionModel;  // used when a photo is sent and the chosen model cannot read pictures (empty: same)
+    QString baseUrl;      // custom ones: the OpenAI-compatible base URL, e.g. https://integrate.api.nvidia.com/v1
+    bool custom = false;
+    bool photos = true; // custom ones: whether the model reads pictures
 };
 
-const QList<AiProvider> &aiProviders();
-const AiProvider &aiProvider(const QString &id); // unknown ids give Gemini
+// The built-in services, then the custom ones you added (any OpenAI-compatible URL)
+QList<AiProvider> aiProviders();
+AiProvider aiProvider(const QString &id); // unknown ids give Gemini
+
+// Custom services, kept in the AI/Custom Providers setting (the key goes to the Keychain separately)
+QString customAiProviderId(const QString &name);
+void saveCustomAiProvider(const AiProvider &provider);
+void removeCustomAiProvider(const QString &id);
+
+// The models to try, in order, when the free limit of the current model is reached (you choose them)
+QStringList backupAiModels(const QString &provider);
+void setBackupAiModels(const QString &provider, const QStringList &models);
+
+// Whether this model of this service reads pictures
+bool aiReadsPictures(const QString &provider, const QString &model);
 
 // The provider and model chosen in Preferences > Extensions > AI
 QString currentAiProvider();
@@ -56,6 +72,7 @@ struct AiReply
     bool rateLimited = false;  // the free limit was reached (HTTP 429)
     bool unauthorized = false; // the key is wrong or was deleted
     bool modelMissing = false; // this model name does not exist (any more)
+    bool photoDropped = false; // the model cannot read pictures, so only the text was sent
     bool cancelled = false;
     QString text;
     QString error;

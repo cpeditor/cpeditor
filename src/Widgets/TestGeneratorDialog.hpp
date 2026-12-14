@@ -18,6 +18,7 @@
 #include <QList>
 #include <QMap>
 #include <QPair>
+#include <QSet>
 #include <QTemporaryDir>
 #include <functional>
 #include <memory>
@@ -66,6 +67,12 @@ class TestGeneratorDialog : public QDialog
     QString expectedFrom() const;
     void loadModels();
     bool updateKeyStatus();
+    void fillProviders(const QString &select);
+    void updateProviderUi();
+    QString editCustomProvider(const QString &id); // empty id: add a new one; returns the id, empty if cancelled
+    void chooseBackups();
+    bool nextAiChoice(QString *provider, QString *key, QString *model, QSet<QString> *tried, bool lighter,
+                      bool otherServices);
     static QByteArray pngOf(QImage image);
     void loadPhoto();
     void updatePhotoLabel(const QString &name);
@@ -99,7 +106,8 @@ class TestGeneratorDialog : public QDialog
     QTabWidget *tabs = nullptr;
     QComboBox *localExpected = nullptr;
     QComboBox *providerBox = nullptr, *modelBox = nullptr, *aiInputs = nullptr;
-    QLabel *keyStatus = nullptr, *photoLabel = nullptr;
+    QLabel *keyStatus = nullptr, *photoLabel = nullptr, *backupLabel = nullptr, *photoNote = nullptr;
+    QPushButton *editProvider = nullptr, *removeProvider = nullptr;
     QPlainTextEdit *statementEdit = nullptr;
     QLineEdit *questionEdit = nullptr;
     QPushButton *askButton = nullptr;

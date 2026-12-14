@@ -282,7 +282,7 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                   {"Test Generator/Enable", "Test Generator/Count", "Test Generator/Smallest",
                    "Test Generator/Largest", "Test Generator/All Equal", "Test Generator/Sorted",
                    "Test Generator/Reverse Sorted", "Test Generator/Many Tiny", "Test Generator/Random"})
-            .page(TRKEY("AI"), {"AI/Provider", "AI/Gemini Model", "AI/Groq Model", "AI/OpenAI Model", "AI/Claude Model",
+            .page(TRKEY("AI"), {"AI/Gemini Model", "AI/Groq Model", "AI/OpenAI Model", "AI/Claude Model",
                    "AI/Use Another Provider When Limited", "AI/Ask Before Sending", "AI/Show Code Before Running"})
             .page(TRKEY("Complexity"), {"Complexity/Enable", "Complexity/Memory Limit", "Complexity/AI Explanation"})
             .page(TRKEY("Problem Templates"), {"Competitive Companion/Contest Template",

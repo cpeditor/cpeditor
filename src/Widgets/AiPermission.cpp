@@ -84,14 +84,16 @@ AiPermission askAiPermission(QWidget *parent, const QString &model, const QStrin
 
 bool setAiKey(QWidget *parent, const QString &provider)
 {
-    const auto &info = Util::aiProvider(provider);
+    const auto info = Util::aiProvider(provider);
     bool ok = false;
+    const QString where = info.keyUrl.isEmpty() ? QObject::tr("It is sent only to %1").arg(info.baseUrl)
+                                                : QObject::tr("Get it at %1").arg(info.keyUrl);
     const QString key = QInputDialog::getText(
         parent, QObject::tr("%1 API key").arg(info.name),
-        QObject::tr("Paste your %1 API key.\n\nGet it at %2\n\n"
+        QObject::tr("Paste your %1 API key.\n\n%2\n\n"
                     "It is kept in your Mac's Keychain, so you do not need to paste it again after a restart.\n"
                     "macOS may ask once to let CP Editor read it: click \"Always Allow\".")
-            .arg(info.name, info.keyUrl),
+            .arg(info.name, where),
         QLineEdit::Password, QString(), &ok);
     if (!ok || key.trimmed().isEmpty())
         return false;
