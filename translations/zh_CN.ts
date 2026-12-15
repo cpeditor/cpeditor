@@ -2085,6 +2085,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>使用由 Language Server 提供的自动补全</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation>自动补全延迟（毫秒）</translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation>输入后等待多久再请求自动补全</translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>提示延迟（毫秒）</translation>
     </message>

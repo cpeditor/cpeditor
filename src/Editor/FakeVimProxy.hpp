@@ -43,6 +43,8 @@ class QLabel;
 
 namespace Editor
 {
+class CodeEditor;
+
 class FakeVimProxy : public QObject
 {
     Q_OBJECT
@@ -50,6 +52,7 @@ class FakeVimProxy : public QObject
   public:
     FakeVimProxy(QWidget *widget, MainWindow *mw, AppWindow *aw, QObject *parent = nullptr);
     ~FakeVimProxy() override;
+    static FakeVim::Internal::FakeVimHandler *createHandler(CodeEditor *editor);
     static void sourceVimRc(FakeVim::Internal::FakeVimHandler *handler);
     static void initHandler(FakeVim::Internal::FakeVimHandler *handler);
     static void clearUndoRedo(QWidget *);

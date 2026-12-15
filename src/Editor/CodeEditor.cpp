@@ -51,6 +51,7 @@
 #include <KSyntaxHighlighting/Format>
 #include <QApplication>
 #include <QFontDatabase>
+#include <QListWidget>
 #include <QMimeData>
 #include <QPainter>
 #include <QRegularExpression>
@@ -60,9 +61,32 @@
 #include <QTextStream>
 #include <QTimer>
 #include <QToolTip>
+#include <algorithm>
 
 namespace Editor
 {
+namespace
+{
+QList<CompletionEdit> sortedCompletionEdits(const CompletionCandidate &candidate, int documentLength)
+{
+    auto edits = candidate.additionalEdits;
+    edits.append(candidate.edit);
+    // All offsets refer to the original text, so apply later edits first to keep earlier offsets valid.
+    std::sort(edits.begin(), edits.end(),
+              [](const CompletionEdit &left, const CompletionEdit &right) { return left.start > right.start; });
+
+    int nextStart = documentLength + 1;
+    for (const auto &edit : std::as_const(edits))
+    {
+        if (edit.start < 0 || edit.end < edit.start || edit.end > documentLength || edit.end > nextStart ||
+            edit.start == nextStart)
+            return {};
+        nextStart = edit.start;
+    }
+    return edits;
+}
+} // namespace
+
 CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
 {
     highlighter = new Highlighter(document());
@@ -74,6 +98,15 @@ CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::highlightCurrentLine);
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::highlightParentheses);
     connect(this, &QPlainTextEdit::selectionChanged, this, &CodeEditor::highlightOccurrences);
+    // Syntax highlighting can change the document revision without changing any text.
+    connect(document(), &QTextDocument::contentsChange, this, [this](int, int removed, int added) {
+        if (removed != 0 || added != 0)
+            cancelCompletions();
+    });
+    connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::cancelCompletions);
+    connect(this, &QPlainTextEdit::selectionChanged, this, &CodeEditor::cancelCompletions);
+    connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &CodeEditor::dismissCompletions);
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, &CodeEditor::dismissCompletions);
 
     setCenterOnScroll(true);
     setMouseTracking(true);
@@ -83,6 +116,141 @@ CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
         sideBar->update();
         viewport()->update();
     });
+}
+
+bool CodeEditor::canShowCompletions() const
+{
+    return isVisible() && hasFocus() && (!vimCursor() || m_vimInsertMode) && !isReadOnly() &&
+           !textCursor().hasSelection();
+}
+
+void CodeEditor::showCompletions(const QList<CompletionCandidate> &candidates)
+{
+    dismissCompletions();
+    const QRect caret = cursorRect();
+    if (!canShowCompletions() || !viewport()->rect().intersects(caret))
+        return;
+
+    const int position = textCursor().position();
+    const int documentLength = document()->characterCount() - 1;
+    for (const auto &candidate : candidates)
+    {
+        if (!candidate.label.isEmpty() && candidate.edit.start <= position && position <= candidate.edit.end &&
+            !sortedCompletionEdits(candidate, documentLength).isEmpty())
+            m_completionCandidates.append(candidate);
+    }
+    if (m_completionCandidates.isEmpty())
+        return;
+
+    if (!m_completionList)
+    {
+        m_completionList = new QListWidget(viewport());
+        m_completionList->setFocusPolicy(Qt::NoFocus);
+        m_completionList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_completionList->verticalScrollBar()->setFocusPolicy(Qt::NoFocus);
+        m_completionList->setUniformItemSizes(true);
+        connect(m_completionList, &QListWidget::itemClicked, this,
+                [this](QListWidgetItem *item) { acceptCompletion(m_completionList->row(item), false); });
+    }
+
+    m_completionList->clear();
+    m_completionList->setFont(font());
+    for (const auto &candidate : std::as_const(m_completionCandidates))
+        m_completionList->addItem(candidate.label);
+
+    const int rowHeight = m_completionList->sizeHintForRow(0);
+    const int border = 2 * m_completionList->frameWidth();
+    const int wantedHeight = rowHeight * std::min(8, m_completionList->count()) + border;
+    const int spaceAbove = caret.top();
+    const int spaceBelow = viewport()->height() - caret.bottom() - 1;
+    const bool below = wantedHeight <= spaceBelow || spaceBelow >= spaceAbove;
+    const int height = std::min(wantedHeight, below ? spaceBelow : spaceAbove);
+    if (height < rowHeight + border)
+    {
+        dismissCompletions();
+        return;
+    }
+
+    const int columnWidth =
+        m_completionList->sizeHintForColumn(0) + border + m_completionList->verticalScrollBar()->sizeHint().width();
+    const int width = std::min(viewport()->width(), std::clamp(columnWidth, 160, 480));
+    const int x = std::clamp(caret.left(), 0, viewport()->width() - width);
+    m_completionList->setGeometry(x, below ? caret.bottom() + 1 : caret.top() - height, width, height);
+    m_completionList->setCurrentRow(0);
+    m_completionList->show();
+    m_completionList->raise();
+}
+
+void CodeEditor::dismissCompletions()
+{
+    if (m_completionList)
+        m_completionList->hide();
+    m_completionCandidates.clear();
+}
+
+void CodeEditor::cancelCompletions()
+{
+    dismissCompletions();
+    emit completionCanceled();
+}
+
+bool CodeEditor::acceptCompletion(int row, bool asCall)
+{
+    if (!canShowCompletions() || row < 0 || row >= m_completionCandidates.size())
+        return false;
+
+    auto candidate = m_completionCandidates.at(row);
+    if (asCall)
+    {
+        if (!candidate.callable)
+            return false;
+
+        // The explicit call key supplies the parentheses. Keep the operator name in C++'s operator().
+        const QString callOperator = QStringLiteral("operator()");
+        const qsizetype nameEnd =
+            language == "C++" && candidate.edit.text.startsWith(callOperator) ? callOperator.size() : 0;
+        const qsizetype open = candidate.edit.text.indexOf('(', nameEnd);
+        if (open >= 0)
+            candidate.edit.text.truncate(open);
+
+        if (candidate.edit.end > candidate.edit.start && document()->characterAt(candidate.edit.end - 1) == '(')
+            --candidate.edit.end;
+    }
+
+    const auto edits = sortedCompletionEdits(candidate, document()->characterCount() - 1);
+    dismissCompletions();
+    if (edits.isEmpty())
+        return false;
+
+    QTextCursor editCursor(document());
+    QTextCursor caret;
+    editCursor.beginEditBlock();
+    for (const auto &edit : edits)
+    {
+        editCursor.setPosition(edit.start);
+        editCursor.setPosition(edit.end, QTextCursor::KeepAnchor);
+        if (edit.text.isEmpty())
+            editCursor.removeSelectedText();
+        else
+            editCursor.insertText(edit.text);
+
+        if (edit.start == candidate.edit.start)
+            caret = editCursor;
+    }
+
+    if (asCall)
+    {
+        if (document()->characterAt(caret.position()) == '(')
+            caret.movePosition(QTextCursor::NextCharacter);
+        else
+        {
+            caret.insertText("()");
+            caret.movePosition(QTextCursor::PreviousCharacter);
+        }
+    }
+    editCursor.endEditBlock();
+    setTextCursor(caret);
+    return true;
 }
 
 void CodeEditor::applySettings(const QString &lang)
@@ -361,6 +529,7 @@ void CodeEditor::updateScrollbars()
 
 void CodeEditor::resizeEvent(QResizeEvent *e)
 {
+    dismissCompletions();
     QPlainTextEdit::resizeEvent(e);
     updateSidebarGeometry();
 }
@@ -370,6 +539,8 @@ void CodeEditor::changeEvent(QEvent *e)
     QPlainTextEdit::changeEvent(e);
     if (e->type() == QEvent::FontChange)
         updateSidebarGeometry();
+    else if (e->type() == QEvent::ReadOnlyChange)
+        cancelCompletions();
 }
 
 void CodeEditor::paintEvent(QPaintEvent *e)
@@ -408,6 +579,7 @@ void CodeEditor::paintEvent(QPaintEvent *e)
 
 void CodeEditor::focusOutEvent(QFocusEvent *e)
 {
+    cancelCompletions();
     if (m_vimCursor)
     {
         setOverwriteMode(true); // makes a block cursor when focus is lost
@@ -440,7 +612,11 @@ void CodeEditor::setFakeVimExtraSelections(const QList<QTextEdit::ExtraSelection
 
 void CodeEditor::setVimCursor(bool value)
 {
+    const bool wasVim = m_vimCursor;
     m_vimCursor = value;
+    m_vimInsertMode = false;
+    if (wasVim || m_vimCursor)
+        cancelCompletions();
     // Do not flash the cursor in vim mode
     if (m_originalCursorFlashTime < 0)
         m_originalCursorFlashTime = QApplication::cursorFlashTime();
@@ -448,6 +624,16 @@ void CodeEditor::setVimCursor(bool value)
 
     setOverwriteMode(false);
     updateCursorWidth();
+}
+
+void CodeEditor::setVimInsertMode(bool value)
+{
+    if (m_vimInsertMode == value)
+        return;
+
+    m_vimInsertMode = value;
+    if (!value)
+        cancelCompletions();
 }
 
 void CodeEditor::updateCursorWidth()
@@ -866,19 +1052,80 @@ int CodeEditor::getFirstVisibleBlock()
 
 void CodeEditor::keyPressEvent(QKeyEvent *e)
 {
-    /* if(m_vimCursor) */
-    /* { */
-    /*     QPlainTextEdit::keyPressEvent(e); */
-    /*     proceedCompleterEnd(); */
-    /*     return; */
-    /* } */
+    if (e->key() == Qt::Key_Escape && e->modifiers() == Qt::NoModifier && !vimCursor())
+    {
+        const bool hadCompletions = m_completionList && m_completionList->isVisible();
+        cancelCompletions();
+        if (hadCompletions)
+        {
+            e->accept();
+            return;
+        }
+    }
+
+    if (!vimCursor() && handleCompletionKey(e))
+    {
+        e->accept();
+        return;
+    }
+
+    const int revision = document()->revision();
+    handleEditorKeyPress(e);
+    if (!vimCursor())
+        requestCompletionAfterKey(e, revision);
+}
+
+void CodeEditor::requestCompletionAfterKey(const QKeyEvent *e, int previousRevision)
+{
+    const QString input = e->text();
+    if (!input.isEmpty() && (input.front().isPrint() || input.front().isHighSurrogate()) &&
+        !(e->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) && document()->revision() != previousRevision &&
+        canShowCompletions())
+        emit completionRequested(input);
+}
+
+bool CodeEditor::handleCompletionKey(const QKeyEvent *e)
+{
+    if (!m_completionList || !m_completionList->isVisible() || !canShowCompletions())
+        return false;
+
+#ifdef Q_OS_MACOS
+    // Qt maps the physical Control key to Meta on macOS, as expected by FakeVim.
+    const auto vimControlModifier = Qt::MetaModifier;
+#else
+    const auto vimControlModifier = Qt::ControlModifier;
+#endif
+    const auto modifiers = e->modifiers() & ~Qt::KeypadModifier;
+    const bool vimControl = vimCursor() && modifiers == vimControlModifier;
+    const int key = e->key();
+    const bool previous = (modifiers == Qt::NoModifier && key == Qt::Key_Up) || (vimControl && key == Qt::Key_P);
+    const bool next = (modifiers == Qt::NoModifier && key == Qt::Key_Down) || (vimControl && key == Qt::Key_N);
+    const int row = m_completionList->currentRow();
+    const bool shortcutOverride = e->type() == QEvent::ShortcutOverride;
+    if (previous || next)
+    {
+        if (!shortcutOverride)
+            m_completionList->setCurrentRow(std::clamp(row + (previous ? -1 : 1), 0, m_completionList->count() - 1));
+        return true;
+    }
+
+    if (modifiers == Qt::NoModifier && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab))
+        return shortcutOverride || acceptCompletion(row, false);
+
+    const bool asCall = (modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier) && e->text() == "(";
+    return asCall && row >= 0 && m_completionCandidates.at(row).callable &&
+           (shortcutOverride || acceptCompletion(row, true));
+}
+
+void CodeEditor::handleEditorKeyPress(QKeyEvent *e)
+{
     if ((e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) && e->modifiers() != Qt::NoModifier)
     {
         QKeyEvent pureEnter(QEvent::KeyPress, Qt::Key_Enter, Qt::NoModifier);
         if (e->modifiers() == Qt::ControlModifier)
         {
             moveCursor(QTextCursor::EndOfBlock);
-            keyPressEvent(&pureEnter);
+            handleEditorKeyPress(&pureEnter);
             return;
         }
 
@@ -895,13 +1142,13 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
             {
                 moveCursor(QTextCursor::PreviousBlock);
                 moveCursor(QTextCursor::EndOfBlock);
-                keyPressEvent(&pureEnter);
+                handleEditorKeyPress(&pureEnter);
             }
             return;
         }
         if (e->modifiers() == Qt::ShiftModifier)
         {
-            keyPressEvent(&pureEnter);
+            handleEditorKeyPress(&pureEnter);
             return;
         }
     }

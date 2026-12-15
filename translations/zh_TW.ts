@@ -2337,6 +2337,14 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>使用 Language Server 提供的自動完成結果</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation>自動完成延遲（毫秒）</translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation>輸入後等待多久再請求自動完成</translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Linting 延遲（ms）</translation>
     </message>

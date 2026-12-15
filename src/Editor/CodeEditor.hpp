@@ -44,8 +44,11 @@
 
 #include "HighLighter.hpp"
 #include <KSyntaxHighlighting/Theme>
+#include <QList>
 #include <QPlainTextEdit>
 #include <utility>
+
+class QListWidget;
 
 namespace KSyntaxHighlighting
 {
@@ -56,6 +59,21 @@ namespace Editor
 {
 class CodeEditorSidebar;
 class LanguageRepository;
+
+struct CompletionEdit
+{
+    int start = 0;
+    int end = 0;
+    QString text;
+};
+
+struct CompletionCandidate
+{
+    QString label;
+    CompletionEdit edit;
+    QList<CompletionEdit> additionalEdits;
+    bool callable = false;
+};
 
 class CodeEditor : public QPlainTextEdit
 {
@@ -153,6 +171,14 @@ class CodeEditor : public QPlainTextEdit
     bool isHighlightingCurrentLine() const;
 
     void applySettings(const QString &lang);
+
+    bool canShowCompletions() const;
+    void showCompletions(const QList<CompletionCandidate> &candidates);
+    void dismissCompletions();
+
+  signals:
+    void completionRequested(const QString &triggerCharacter);
+    void completionCanceled();
 
   public slots:
     /**
@@ -276,6 +302,13 @@ class CodeEditor : public QPlainTextEdit
     void highlightCurrentLine();
 
   private:
+    void cancelCompletions();
+    void setVimInsertMode(bool value);
+    void handleEditorKeyPress(QKeyEvent *event);
+    bool handleCompletionKey(const QKeyEvent *event);
+    void requestCompletionAfterKey(const QKeyEvent *event, int previousRevision);
+    bool acceptCompletion(int row, bool asCall);
+
     /**
      * @brief Method for getting character under
      * cursor.
@@ -339,6 +372,7 @@ class CodeEditor : public QPlainTextEdit
     QString m_tabReplace;
 
     bool m_vimCursor = false;
+    bool m_vimInsertMode = false;
 
     int m_originalCursorFlashTime = -1;
 
@@ -362,7 +396,11 @@ class CodeEditor : public QPlainTextEdit
 
     LanguageRepository *languageRepo;
 
+    QListWidget *m_completionList = nullptr;
+    QList<CompletionCandidate> m_completionCandidates;
+
     friend class CodeEditorSidebar;
+    friend class FakeVimEditorHandler;
 };
 } // namespace Editor
 

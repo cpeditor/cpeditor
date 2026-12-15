@@ -2315,6 +2315,14 @@ Un caso de prueba se cortará y sólo lectura si es demasiado largo.</translatio
         <translation>Usar resultados de autocompletar del servidor de lenguaje</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Retraso en verificación de linting (ms)</translation>
     </message>

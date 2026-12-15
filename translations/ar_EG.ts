@@ -2324,6 +2324,14 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>استخدم نتائج الإكمال التلقائي من خادم اللغة</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>التأخير في الفحص (ملي ثانية)</translation>
     </message>

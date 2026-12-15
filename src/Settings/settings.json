@@ -785,6 +785,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting C++"
+      },
+      {
+        "name": "LSP/Use Autocomplete C++"
       }
     ],
     "tip": "The path to the C++ Language Server executable"
@@ -799,6 +802,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting Java"
+      },
+      {
+        "name": "LSP/Use Autocomplete Java"
       }
     ],
     "tip": "The path to the Java Language Server executable"
@@ -814,6 +820,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting Python"
+      },
+      {
+        "name": "LSP/Use Autocomplete Python"
       }
     ],
     "tip": "The path to the Python Language Server executable"
@@ -853,6 +862,45 @@
     "desc": "Use auto-complete with Language Server",
     "type": "bool",
     "tip": "Use autocomplete results from Language server"
+  },
+  {
+    "name": "LSP/Autocomplete Delay C++",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete C++"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
+  },
+  {
+    "name": "LSP/Autocomplete Delay Java",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete Java"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
+  },
+  {
+    "name": "LSP/Autocomplete Delay Python",
+    "type": "int",
+    "desc": "Delay in Autocomplete (ms)",
+    "default": 140,
+    "param": "QVariantList {0, 3600000, 10}",
+    "depends": [
+      {
+        "name": "LSP/Use Autocomplete Python"
+      }
+    ],
+    "tip": "Time to wait after typing before requesting autocomplete"
   },
   {
     "name": "LSP/Delay C++",
@@ -901,6 +949,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting C++"
+      },
+      {
+        "name": "LSP/Use Autocomplete C++"
       }
     ],
     "tip": "Arguments to pass to Language server executable"
@@ -913,6 +964,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting Java"
+      },
+      {
+        "name": "LSP/Use Autocomplete Java"
       }
     ],
     "tip": "Arguments to pass to Language server executable"
@@ -926,6 +980,9 @@
     "depends": [
       {
         "name": "LSP/Use Linting Python"
+      },
+      {
+        "name": "LSP/Use Autocomplete Python"
       }
     ],
     "tip": "Arguments to pass to Language server executable"

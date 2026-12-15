@@ -2323,6 +2323,14 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>लैंग्वेज सर्वर से ऑटोकंप्लीट रिज़ल्ट्स का यूज़ करें</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>लिंटिंग में डिले (ms)</translation>
     </message>
