@@ -14,9 +14,15 @@
 
 #include <QByteArray>
 #include <QList>
+#include <QNetworkReply>
+#include <QPointer>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <functional>
+#include <memory>
+
+class QObject;
 
 namespace Util
 {
@@ -78,6 +84,13 @@ struct AiReply
     QString error;
 };
 
+// Without waiting: done() runs later, unless context is destroyed first (then the request is stopped).
+// Abort the returned reply to stop it (done() then gets a cancelled reply).
+QNetworkReply *askAIAsync(const AiRequest &request, QObject *context, const std::function<void(const AiReply &)> &done);
+QNetworkReply *listAiModelsAsync(const QString &provider, const QString &key, QObject *context,
+                                 const std::function<void(const QStringList &models, const QString &error)> &done);
+QStringList cachedAiModels(const QString &provider); // the last list fetched in this run, or empty
+
 AiReply askAI(const AiRequest &request);
 
 // The models this key can use, as the service lists them. Empty on errors.
@@ -93,6 +106,24 @@ QString codeBlock(const QString &reply, const QString &marker = QString());
 QString loadAiKey(const QString &provider);
 bool saveAiKey(const QString &provider, const QString &key);
 bool removeAiKey(const QString &provider);
+// When the free limit is reached or the model is gone: the next choice (your backup models, a lighter model,
+// then another service you have a key for). False when there is none.
+// True for a couple of minutes after the model hit its free limit
+bool isAiModelLimited(const QString &provider, const QString &model);
+bool nextAiChoice(QString *provider, QString *key, QString *model, QSet<QString> *tried, bool lighter,
+                  bool otherServices, const std::function<void(const QString &)> &log);
+
+// A request that switches model or service by itself when limited; stop() cancels it
+struct AiCall
+{
+    QPointer<QNetworkReply> reply;
+    bool stopped = false;
+    void stop();
+};
+std::shared_ptr<AiCall> askAIWithFallback(const AiRequest &request, QObject *context,
+                                          const std::function<void(const QString &)> &log,
+                                          const std::function<void(const AiReply &, const QString &provider,
+                                                                   const QString &model)> &done);
 } // namespace Util
 
 #endif // UTIL_AICLIENT_HPP

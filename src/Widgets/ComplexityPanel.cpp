@@ -30,7 +30,9 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QTemporaryDir>
+#include <QStackedWidget>
 #include <QTextBrowser>
+#include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 #include <algorithm>
@@ -700,8 +702,37 @@ void ComplexityChart::leaveEvent(QEvent * /*event*/)
 ComplexityPanel::ComplexityPanel(std::function<Context()> contextProvider, QWidget *parent)
     : QWidget(parent), provider(std::move(contextProvider))
 {
-    auto *layout = new QVBoxLayout(this);
-    layout->setContentsMargins(2, 2, 2, 2);
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(2, 2, 2, 2);
+    outer->setSpacing(4);
+
+    // Local (measured on this Mac) / AI (read by the AI); the switch shows only when AI mode is on
+    modeBar = new QWidget(this);
+    auto *modeLayout = new QHBoxLayout(modeBar);
+    modeLayout->setContentsMargins(0, 0, 0, 0);
+    modeLayout->setSpacing(0);
+    localMode = new QToolButton(modeBar);
+    localMode->setText(tr("Local"));
+    localMode->setToolTip(tr("Runs your code on growing inputs on this Mac and draws the graphs"));
+    aiMode = new QToolButton(modeBar);
+    aiMode->setText(tr("AI"));
+    aiMode->setToolTip(tr("The AI reads your code and the limits: complexity, whether it fits, what to change"));
+    for (auto *button : {localMode, aiMode})
+    {
+        button->setCheckable(true);
+        button->setAutoExclusive(true);
+        button->setMinimumWidth(64);
+        modeLayout->addWidget(button);
+    }
+    localMode->setChecked(true);
+    modeLayout->addStretch();
+    outer->addWidget(modeBar);
+    pages = new QStackedWidget(this);
+    outer->addWidget(pages, 1);
+    auto *localPage = new QWidget(pages);
+    auto *layout = new QVBoxLayout(localPage);
+    layout->setContentsMargins(0, 0, 0, 0);
+    pages->addWidget(localPage);
 
     auto *controls = new QHBoxLayout();
     controls->addWidget(new QLabel(tr("n up to"), this));
@@ -762,6 +793,41 @@ ComplexityPanel::ComplexityPanel(std::function<Context()> contextProvider, QWidg
     scroll->setWidget(content);
     layout->addWidget(scroll, 1);
 
+    // AI page
+    auto *aiPage = new QWidget(pages);
+    auto *aiLayout = new QVBoxLayout(aiPage);
+    aiLayout->setContentsMargins(0, 0, 0, 0);
+    auto *aiControls = new QHBoxLayout();
+    aiStatus = new QLabel(tr("Reads your code, the statement and the limits; nothing runs on your Mac."), aiPage);
+    aiStatus->setStyleSheet("color: gray;");
+    aiStatus->setWordWrap(true);
+    aiAnalyseButton = new QPushButton(tr("Analyse with AI"), aiPage);
+    aiAnalyseButton->setToolTip(tr("Sends your code, the statement and the limits to the AI chosen in the "
+                                   "Explanation tab or the test generator"));
+    aiStopButton = new QPushButton(tr("Stop"), aiPage);
+    aiStopButton->setEnabled(false);
+    aiControls->addWidget(aiStatus, 1);
+    aiControls->addWidget(aiAnalyseButton);
+    aiControls->addWidget(aiStopButton);
+    aiLayout->addLayout(aiControls);
+    aiBusy = new QProgressBar(aiPage);
+    aiBusy->setRange(0, 0);
+    aiBusy->setMaximumHeight(4);
+    aiBusy->setTextVisible(false);
+    aiBusy->setVisible(false);
+    aiLayout->addWidget(aiBusy);
+    aiPageText = new QTextBrowser(aiPage);
+    aiPageText->setPlaceholderText(tr("Time and memory complexity, whether it fits the limits, the slow part and "
+                                      "the fix."));
+    aiLayout->addWidget(aiPageText, 1);
+    pages->addWidget(aiPage);
+    connect(localMode, &QToolButton::toggled, this, [this](bool on) { pages->setCurrentIndex(on ? 0 : 1); });
+    connect(aiAnalyseButton, &QPushButton::clicked, this, [this] { analyseWithAi(); });
+    connect(aiStopButton, &QPushButton::clicked, this, [this] {
+        if (aiCall)
+            aiCall->stop();
+    });
+
     connect(analyseButton, &QPushButton::clicked, this, [this] { analyse(); });
     connect(stopButton, &QPushButton::clicked, this, [this] { stop(); });
     connect(aiButton, &QPushButton::clicked, this, [this] { explainWithAi(); });
@@ -774,6 +840,8 @@ ComplexityPanel::ComplexityPanel(std::function<Context()> contextProvider, QWidg
 
 ComplexityPanel::~ComplexityPanel()
 {
+    if (aiCall)
+        aiCall->stop();
     *alive = false;
     stopRequested = true;
 }
@@ -789,7 +857,11 @@ void ComplexityPanel::stop()
 
 void ComplexityPanel::applySettings()
 {
-    aiButton->setVisible(SettingsHelper::isComplexityAIExplanation());
+    const bool ai = SettingsHelper::isComplexityAIExplanation();
+    aiButton->setVisible(ai);
+    modeBar->setVisible(ai);
+    if (!ai)
+        localMode->setChecked(true);
 }
 
 void ComplexityPanel::status(const QString &message)
@@ -894,7 +966,7 @@ void ComplexityPanel::analyse()
     status(tr("Compiling with -O2..."));
     progress->setRange(0, 0);
     QString errors;
-    const bool compiled = Util::compileCpp(ctx.compileCommand, SettingsHelper::getLiveCheckCompiler(), source, binary,
+    const bool compiled = Util::compileCpp(ctx.compileCommand, SettingsHelper::getTestGeneratorCompiler(), source, binary,
                                            &errors, cancelled);
     if (!*aliveFlag)
         return;
@@ -1101,6 +1173,46 @@ void ComplexityPanel::analyse()
     setRunning(false);
 }
 
+void ComplexityPanel::askAi(const QString &system, const QString &text, QTextBrowser *output,
+                            const std::function<void(bool)> &busy)
+{
+    if (aiCall)
+        return;
+    QString message = text;
+    const QString service = Util::currentAiProvider();
+    const QString model = Util::currentAiModel(service);
+    if (SettingsHelper::isAIAskBeforeSending())
+    {
+        const auto permission = askAiPermission(this, model, message, QByteArray());
+        if (!permission.allowed)
+            return;
+        message = permission.text;
+    }
+    const QString key = aiKey(this, service);
+    if (key.isEmpty())
+        return;
+    Util::AiRequest request;
+    request.provider = service;
+    request.key = key;
+    request.model = model;
+    request.reasoningEffort = "low";
+    request.system = system;
+    request.user = message;
+    output->setVisible(true);
+    output->setPlainText(tr("Asking %1 (%2)...").arg(Util::aiProvider(service).name, model));
+    busy(true);
+    aiCall = Util::askAIWithFallback(
+        request, this, [output](const QString &note) { output->setPlainText(note); },
+        [this, output, busy](const Util::AiReply &reply, const QString &, const QString &) {
+            aiCall.reset();
+            busy(false);
+            if (reply.ok)
+                output->setMarkdown(reply.text);
+            else
+                output->setPlainText(reply.error);
+        });
+}
+
 void ComplexityPanel::explainWithAi()
 {
     const Context ctx = provider();
@@ -1112,41 +1224,39 @@ void ComplexityPanel::explainWithAi()
                 .arg(ctx.timeLimitMs)
                 .arg(ctx.memoryLimitMb)
                 .arg(ctx.code);
+    askAi("You are an expert competitive programmer. Answer in under 200 words, in Markdown: the time complexity, the "
+          "space complexity, the line(s) that dominate, and the fix if it is too slow.",
+          text, aiText, [this](bool on) {
+              setRunning(on);
+              progress->setRange(0, on ? 0 : 1);
+          });
+}
 
-    const QString provider = Util::currentAiProvider();
-    const QString model = Util::currentAiModel(provider);
-    if (SettingsHelper::isAIAskBeforeSending())
+void ComplexityPanel::analyseWithAi()
+{
+    const Context ctx = provider();
+    if (ctx.code.trimmed().isEmpty())
     {
-        const auto permission = askAiPermission(this, model, text, QByteArray());
-        if (!permission.allowed)
-            return;
-        text = permission.text;
+        aiPageText->setPlainText(tr("Your code is empty: nothing was sent."));
+        return;
     }
-    const QString key = aiKey(this, provider);
-    if (key.isEmpty())
-        return;
-
-    auto aliveFlag = alive;
-    setRunning(true);
-    progress->setRange(0, 0);
-    aiText->setVisible(true);
-    aiText->setPlainText(tr("Asking %1 (%2)...").arg(provider, model));
-    Util::AiRequest request;
-    request.provider = provider;
-    request.key = key;
-    request.model = model;
-    request.reasoningEffort = "low";
-    request.system = "You are an expert competitive programmer. Answer in under 200 words, in Markdown: the time "
-                     "complexity, the space complexity, the line(s) that dominate, and the fix if it is too slow.";
-    request.user = text;
-    request.cancelled = [aliveFlag, this] { return !*aliveFlag || stopRequested; };
-    const auto reply = Util::askAI(request);
-    if (!*aliveFlag)
-        return;
-    if (reply.ok)
-        aiText->setMarkdown(reply.text);
-    else
-        aiText->setPlainText(reply.error);
-    setRunning(false);
+    QString text = "Analyse the complexity of my C++ solution for this problem.\n\n";
+    if (!ctx.statement.trimmed().isEmpty())
+        text += "Problem statement:\n" + ctx.statement.trimmed().left(10000) + "\n\n";
+    else if (!ctx.sampleInputs.isEmpty())
+        text += "Sample input:\n" + ctx.sampleInputs.first().left(2000) + "\n\n";
+    text += QString("Time limit: %1 ms, memory limit: %2 MB.\n\nMy code:\n```cpp\n%3\n```\n")
+                .arg(ctx.timeLimitMs)
+                .arg(ctx.memoryLimitMb)
+                .arg(ctx.code.left(20000));
+    askAi("You are an expert competitive programmer. Answer in Markdown, under 220 words, with these bold headings: "
+          "**Time complexity**, **Memory complexity**, **Fits the limits?** (yes or no, with the largest input from "
+          "the constraints, the number of operations and the time limit), **Slow part** (the lines), **How to fix** "
+          "(only if it does not fit). Write maths as plain text (n^2, 10^5).",
+          text, aiPageText, [this](bool on) {
+              aiBusy->setVisible(on);
+              aiAnalyseButton->setEnabled(!on);
+              aiStopButton->setEnabled(on);
+          });
 }
 } // namespace Widgets

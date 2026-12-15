@@ -15,6 +15,7 @@
 #include "Util/MacTextExtract.hpp"
 #include "Util/ProgramRunner.hpp"
 #include "Widgets/AiPermission.hpp"
+#include "Widgets/AiServicePicker.hpp"
 #include "generated/SettingsHelper.hpp"
 #include <QBuffer>
 #include <QCheckBox>
@@ -42,6 +43,7 @@
 #include <QPushButton>
 #include <QRandomGenerator>
 #include <QRegularExpression>
+#include <QScreen>
 #include <QScrollArea>
 #include <QSet>
 #include <QSignalBlocker>
@@ -140,14 +142,16 @@ void saveShapeSetting(Util::Shape shape, bool on)
 }
 
 const char *const SYSTEM_PROMPT = R"(You are an expert competitive programmer.
-Reply with exactly two C++17 code blocks and nothing else.
+Reply with exactly two C++17 code blocks, then a short explanation.
 
 Block 1 starts with the line `// REFERENCE`. It is a correct and efficient solution that reads the input from standard input and prints the answer to standard output in exactly the required format.
 
 Block 2 starts with the line `// GENERATOR`. It prints ONE valid test input to standard output. It reads two command-line arguments: argv[1] is a seed (integer) and argv[2] is a kind: smallest, largest, equal, sorted, reverse, tiny or random. Seed std::mt19937_64 with the seed.
 - Every constraint and guarantee of the statement must hold: ranges, sums over test cases, distinct values, permutations, trees, connected graphs, an answer that exists, and so on.
 - smallest: minimum sizes and values. largest: maximum sizes and the biggest values. equal: all values equal. sorted / reverse: sorted increasing / decreasing where it makes sense. tiny: the maximum number of test cases, each as small as possible (one test case if there is only one). random: small random sizes (about 10) so a wrong answer is easy to read.
-- Do not read any input. Use only the C++ standard library. No files, no network, no system calls.)";
+- Do not read any input. Use only the C++ standard library. No files, no network, no system calls.
+
+After the two blocks, write a line `EXPLANATION:` and then, in Markdown, under 150 words: the idea of the reference solution (2-3 lines), then one line per kind (smallest, largest, equal, sorted, reverse, tiny, random) saying what that test checks for this problem.)";
 
 QString bytesText(qint64 bytes)
 {
@@ -176,7 +180,9 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     : QDialog(parent), ctx(std::move(context))
 {
     setWindowTitle(tr("Generate Tests") + (ctx.problemName.isEmpty() ? QString() : " - " + ctx.problemName));
-    resize(680, 860);
+    // Never bigger than the screen
+    const QRect screenArea = (parent != nullptr ? parent->screen() : screen())->availableGeometry();
+    resize(std::min(680, screenArea.width() - 40), std::min(820, screenArea.height() - 60));
 
     QStringList inputs;
     for (const auto &input : ctx.sampleInputs)
@@ -186,8 +192,17 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     }
     format = Util::inferFormat(inputs);
     guessed = Util::guessConstraints(format, inputs);
-    auto *layout = new QVBoxLayout(this);
-    tabs = new QTabWidget(this);
+    // Everything above the progress bar scrolls, so Generate / Stop / Close always stay on screen
+    auto *outer = new QVBoxLayout(this);
+    auto *scrollArea = new QScrollArea(this);
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    auto *content = new QWidget(scrollArea);
+    auto *layout = new QVBoxLayout(content);
+    layout->setContentsMargins(0, 0, 4, 0);
+    scrollArea->setWidget(content);
+    outer->addWidget(scrollArea, 1);
+    tabs = new QTabWidget(content);
     layout->addWidget(tabs, 1);
 
     // ---- Local tab: everything on this Mac
@@ -232,58 +247,9 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     // ---- AI tab: a reference solution (checked on the samples) and a smart generator
     auto *aiTab = new QWidget(tabs);
     auto *aiLayout = new QVBoxLayout(aiTab);
-    auto *aiForm = new QFormLayout();
-
-    auto *providerRow = new QHBoxLayout();
-    providerBox = new QComboBox(aiTab);
-    fillProviders(Util::currentAiProvider());
-    auto *addProvider = new QPushButton("+", aiTab);
-    addProvider->setToolTip(tr("Add your own AI service: any OpenAI-compatible URL and key\n"
-                               "(NVIDIA, Cloudflare, OpenRouter, Mistral, DeepSeek, Kimi, Qwen...)"));
-    addProvider->setMaximumWidth(30);
-    editProvider = new QPushButton(tr("Edit..."), aiTab);
-    editProvider->setToolTip(tr("Change the URL, model, photo support or key of this custom service"));
-    removeProvider = new QPushButton(QString::fromUtf8("−"), aiTab);
-    removeProvider->setToolTip(tr("Remove this custom service and its key"));
-    removeProvider->setMaximumWidth(30);
-    modelBox = new QComboBox(aiTab);
-    modelBox->setEditable(true);
-    modelBox->setMinimumWidth(200);
-    modelBox->setToolTip(tr("Type any model name, or click ↻ to list the models of your key"));
-    auto *refreshModels = new QPushButton(QString::fromUtf8("↻"), aiTab);
-    refreshModels->setToolTip(tr("List the models this key can use"));
-    refreshModels->setMaximumWidth(36);
-    auto *serviceRow = new QHBoxLayout();
-    serviceRow->addWidget(providerBox, 1);
-    serviceRow->addWidget(addProvider);
-    serviceRow->addWidget(editProvider);
-    serviceRow->addWidget(removeProvider);
-    aiForm->addRow(tr("Service:"), serviceRow);
-    providerRow->addWidget(modelBox, 1);
-    providerRow->addWidget(refreshModels);
-    aiForm->addRow(tr("Model:"), providerRow);
-
-    auto *backupRow = new QHBoxLayout();
-    backupLabel = new QLabel(aiTab);
-    backupLabel->setWordWrap(true);
-    backupLabel->setToolTip(tr("When the free limit of the model is reached, these models are tried in order, then "
-                               "the other services you have a key for"));
-    auto *chooseBackup = new QPushButton(tr("Choose..."), aiTab);
-    backupRow->addWidget(backupLabel, 1);
-    backupRow->addWidget(chooseBackup);
-    aiForm->addRow(tr("If limited, use:"), backupRow);
-
-    auto *keyRow = new QHBoxLayout();
-    keyStatus = new QLabel(aiTab);
-    keyStatus->setOpenExternalLinks(true);
-    keyStatus->setTextFormat(Qt::RichText);
-    auto *setKey = new QPushButton(tr("Set Key..."), aiTab);
-    auto *forgetKey = new QPushButton(tr("Forget Key"), aiTab);
-    keyRow->addWidget(keyStatus, 1);
-    keyRow->addWidget(setKey);
-    keyRow->addWidget(forgetKey);
-    aiForm->addRow(tr("API key:"), keyRow);
-    aiLayout->addLayout(aiForm);
+    picker = new AiServicePicker(false, aiTab);
+    picker->onLog = [this](const QString &message) { log(message); };
+    aiLayout->addWidget(picker);
 
     aiLayout->addWidget(new QLabel(tr("Statement (sent to the AI; edit it if needed):"), aiTab));
     statementEdit = new QPlainTextEdit(ctx.statement.trimmed(), aiTab);
@@ -319,100 +285,13 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
                       new QLabel(tr("the AI's solution, used only if it passes every sample"), aiTab));
     aiLayout->addLayout(aiOptions);
 
-    // Ask a question (with the photo)
-    auto *askGroup = new QGroupBox(tr("Ask the AI"), aiTab);
-    auto *askLayout = new QVBoxLayout(askGroup);
-    auto *askRow = new QHBoxLayout();
-    questionEdit = new QLineEdit(askGroup);
-    questionEdit->setPlaceholderText(tr("e.g. What are the edge cases? Explain the sample. Why is my code wrong?"));
-    askButton = new QPushButton(tr("Ask"), askGroup);
-    askRow->addWidget(questionEdit, 1);
-    askRow->addWidget(askButton);
-    askLayout->addLayout(askRow);
-    auto *includeRow = new QHBoxLayout();
-    includeStatement = new QCheckBox(tr("statement"), askGroup);
-    includeStatement->setChecked(true);
-    includePhoto = new QCheckBox(tr("photo"), askGroup);
-    includePhoto->setChecked(true);
-    includeCode = new QCheckBox(tr("my code"), askGroup);
-    includeRow->addWidget(new QLabel(tr("Send:"), askGroup));
-    includeRow->addWidget(includeStatement);
-    includeRow->addWidget(includePhoto);
-    includeRow->addWidget(includeCode);
-    includeRow->addStretch();
-    askLayout->addLayout(includeRow);
-    answerView = new QTextBrowser(askGroup);
-    answerView->setOpenExternalLinks(true);
-    answerView->setVisible(false);
-    answerView->setMinimumHeight(140);
-    askLayout->addWidget(answerView, 1);
-    aiLayout->addWidget(askGroup, 1);
+    aiLayout->addStretch();
+    auto *askHint = new QLabel(tr("To ask the AI a question, use the Explanation tab next to Messages."), aiTab);
+    askHint->setStyleSheet("color: gray;");
+    askHint->setWordWrap(true);
+    aiLayout->addWidget(askHint);
     tabs->addTab(aiTab, tr("AI"));
 
-    connect(providerBox, qOverload<int>(&QComboBox::currentIndexChanged), this, [this] {
-        SettingsManager::set("AI/Provider", provider());
-        loadModels();
-        updateKeyStatus();
-        updateProviderUi();
-    });
-    connect(modelBox, &QComboBox::currentTextChanged, this, [this](const QString &model) {
-        if (!model.trimmed().isEmpty())
-            Util::setCurrentAiModel(provider(), model.trimmed());
-        updateProviderUi();
-    });
-    connect(addProvider, &QPushButton::clicked, this, [this] {
-        const QString id = editCustomProvider(QString());
-        if (!id.isEmpty())
-            fillProviders(id);
-    });
-    connect(editProvider, &QPushButton::clicked, this, [this] {
-        const QString id = editCustomProvider(provider());
-        if (!id.isEmpty())
-            fillProviders(id);
-    });
-    connect(removeProvider, &QPushButton::clicked, this, [this] {
-        const auto info = Util::aiProvider(provider());
-        if (!info.custom ||
-            QMessageBox::question(this, tr("Remove Service"), tr("Remove %1 and its key?").arg(info.name)) !=
-                QMessageBox::Yes)
-            return;
-        Util::removeAiKey(info.id);
-        Util::removeCustomAiProvider(info.id);
-        fillProviders("Gemini");
-        log(tr("%1 was removed.").arg(info.name));
-    });
-    connect(chooseBackup, &QPushButton::clicked, this, [this] { chooseBackups(); });
-    connect(refreshModels, &QPushButton::clicked, this, [this] {
-        const QString key = aiKey(this, provider());
-        updateKeyStatus();
-        if (key.isEmpty())
-            return;
-        log(tr("Listing the models of %1...").arg(Util::aiProvider(provider()).name));
-        const QStringList models = Util::listAiModels(provider(), key);
-        if (models.isEmpty())
-        {
-            log(tr("Could not list the models (check the key and the internet)."));
-            return;
-        }
-        const QString current = modelBox->currentText().trimmed();
-        modelBox->clear();
-        modelBox->addItems(models);
-        QString pick = models.contains(current) ? current : Util::pickAiModel(provider(), models, false);
-        if (pick.isEmpty())
-            pick = current.isEmpty() ? models.first() : current;
-        modelBox->setCurrentText(pick);
-        log(tr("%1 models found.").arg(models.size()));
-    });
-    connect(setKey, &QPushButton::clicked, this, [this] {
-        if (setAiKey(this, provider()))
-            log(tr("The %1 key is saved in your Keychain.").arg(Util::aiProvider(provider()).name));
-        updateKeyStatus();
-    });
-    connect(forgetKey, &QPushButton::clicked, this, [this] {
-        Util::removeAiKey(provider());
-        log(tr("The %1 key was removed from your Keychain.").arg(Util::aiProvider(provider()).name));
-        updateKeyStatus();
-    });
     connect(attachPhoto, &QPushButton::clicked, this, [this] {
         const QString file = QFileDialog::getOpenFileName(this, tr("Attach Photo"), QString(),
                                                           tr("Pictures and PDFs (*.png *.jpg *.jpeg *.heic *.pdf)"));
@@ -431,7 +310,7 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
             return;
         }
         photoFile.clear();
-        photo = pngOf(image);
+        photo = pngForAi(image);
         updatePhotoLabel(tr("pasted screenshot"));
     });
     connect(removePhoto, &QPushButton::clicked, this, [this] {
@@ -439,14 +318,11 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
         photo.clear();
         updatePhotoLabel(QString());
     });
-    connect(askButton, &QPushButton::clicked, this, [this] { ask(); });
-    connect(questionEdit, &QLineEdit::returnPressed, this, [this] { ask(); });
-
     photoFile = ctx.statementFile;
     updatePhotoLabel(photoFile.isEmpty() ? QString() : QFileInfo(photoFile).fileName());
-    loadModels();
-    const bool hasKey = updateKeyStatus();
-    updateProviderUi();
+    picker->onChanged = [this] { photoNote->setVisible(!picker->readsPhotos()); };
+    photoNote->setVisible(!picker->readsPhotos());
+    const bool hasKey = picker->hasKey();
     // The AI tab when you have a key (or the samples cannot be read), otherwise Local
     tabs->setCurrentIndex(!format.isValid() || hasKey ? 1 : 0);
 
@@ -536,11 +412,11 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     // Progress
     progress = new QProgressBar(this);
     progress->setValue(0);
-    layout->addWidget(progress);
+    outer->addWidget(progress);
     logView = new QPlainTextEdit(this);
     logView->setReadOnly(true);
-    logView->setMaximumHeight(130);
-    layout->addWidget(logView);
+    logView->setFixedHeight(110);
+    outer->addWidget(logView);
 
     auto *buttons = new QHBoxLayout();
     generateButton = new QPushButton(tr("Generate"), this);
@@ -558,12 +434,7 @@ TestGeneratorDialog::TestGeneratorDialog(GeneratorContext context, QWidget *pare
     buttons->addWidget(generateButton);
     buttons->addWidget(stopButton);
     buttons->addWidget(closeButton);
-    layout->addLayout(buttons);
-}
-
-QString TestGeneratorDialog::provider() const
-{
-    return providerBox->currentData().toString();
+    outer->addLayout(buttons);
 }
 
 bool TestGeneratorDialog::inputsFromAi() const
@@ -576,350 +447,13 @@ QString TestGeneratorDialog::expectedFrom() const
     return tabs->currentIndex() == 1 ? QString("ai") : localExpected->currentData().toString();
 }
 
-void TestGeneratorDialog::loadModels()
-{
-    const QSignalBlocker blocker(modelBox);
-    const QString current = Util::currentAiModel(provider());
-    modelBox->clear();
-    if (!current.isEmpty())
-        modelBox->addItem(current);
-    const QString fallback = Util::aiProvider(provider()).defaultModel;
-    if (!fallback.isEmpty() && fallback != current)
-        modelBox->addItem(fallback);
-    for (const auto &backup : Util::backupAiModels(provider()))
-    {
-        if (modelBox->findText(backup) < 0)
-            modelBox->addItem(backup);
-    }
-    modelBox->setCurrentText(current);
-}
-
-void TestGeneratorDialog::fillProviders(const QString &select)
-{
-    {
-        const QSignalBlocker blocker(providerBox);
-        providerBox->clear();
-        for (const auto &p : Util::aiProviders())
-            providerBox->addItem(p.custom ? p.name + tr(" (custom)") : p.name, p.id);
-        providerBox->setCurrentIndex(std::max(0, providerBox->findData(select)));
-    }
-    SettingsManager::set("AI/Provider", provider());
-    if (modelBox != nullptr)
-    {
-        loadModels();
-        updateKeyStatus();
-        updateProviderUi();
-    }
-}
-
-void TestGeneratorDialog::updateProviderUi()
-{
-    if (backupLabel == nullptr)
-        return;
-    const auto info = Util::aiProvider(provider());
-    editProvider->setEnabled(info.custom);
-    removeProvider->setEnabled(info.custom);
-    const QStringList backups = Util::backupAiModels(info.id);
-    QString text = backups.isEmpty()
-                       ? (info.custom ? tr("no backup models") : tr("a lighter model, chosen automatically"))
-                       : backups.join(", ");
-    if (SettingsHelper::isAIUseAnotherProviderWhenLimited())
-        text += tr(", then your other services");
-    backupLabel->setText(text);
-    photoNote->setVisible(!Util::aiReadsPictures(info.id, modelBox->currentText().trimmed()) &&
-                          info.visionModel.isEmpty());
-}
-
-void TestGeneratorDialog::chooseBackups()
-{
-    const QString id = provider();
-    QDialog dialog(this);
-    dialog.setWindowTitle(tr("Backup Models"));
-    dialog.resize(460, 460);
-    auto *layout = new QVBoxLayout(&dialog);
-    auto *note = new QLabel(tr("Tick the models to try, in this order, when the free limit of %1 is reached. Click ↻ "
-                               "in the AI tab first to list all the models of your key.")
-                                .arg(modelBox->currentText()),
-                            &dialog);
-    note->setWordWrap(true);
-    layout->addWidget(note);
-    auto *list = new QListWidget(&dialog);
-    list->setDragDropMode(QAbstractItemView::InternalMove); // drag to change the order
-    const QStringList chosen = Util::backupAiModels(id);
-    auto addItem = [list](const QString &model, bool checked) {
-        for (int i = 0; i < list->count(); ++i)
-        {
-            if (list->item(i)->text() == model)
-                return;
-        }
-        auto *item = new QListWidgetItem(model, list);
-        item->setFlags(item->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsDragEnabled);
-        item->setCheckState(checked ? Qt::Checked : Qt::Unchecked);
-    };
-    for (const auto &model : chosen)
-        addItem(model, true);
-    for (int i = 0; i < modelBox->count(); ++i)
-    {
-        if (modelBox->itemText(i) != modelBox->currentText())
-            addItem(modelBox->itemText(i), false);
-    }
-    layout->addWidget(list, 1);
-    auto *addRow = new QHBoxLayout();
-    auto *typed = new QLineEdit(&dialog);
-    typed->setPlaceholderText(tr("or type a model name"));
-    auto *add = new QPushButton(tr("Add"), &dialog);
-    addRow->addWidget(typed, 1);
-    addRow->addWidget(add);
-    layout->addLayout(addRow);
-    connect(add, &QPushButton::clicked, &dialog, [&] {
-        if (!typed->text().trimmed().isEmpty())
-            addItem(typed->text().trimmed(), true);
-        typed->clear();
-    });
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    QStringList models;
-    for (int i = 0; i < list->count(); ++i)
-    {
-        if (list->item(i)->checkState() == Qt::Checked)
-            models.push_back(list->item(i)->text());
-    }
-    Util::setBackupAiModels(id, models);
-    updateProviderUi();
-}
-
-QString TestGeneratorDialog::editCustomProvider(const QString &id)
-{
-    struct Preset
-    {
-        const char *name, *url, *model;
-        bool photos;
-    };
-    static const Preset presets[] = {
-        {"NVIDIA", "https://integrate.api.nvidia.com/v1", "deepseek-ai/deepseek-v4-pro-0813", false},
-        {"Cloudflare", "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1", "@cf/qwen/qwen3.8-27b",
-         false},
-        {"OpenRouter", "https://openrouter.ai/api/v1", "", false},
-        {"Mistral", "https://api.mistral.ai/v1", "", false},
-        {"DeepSeek", "https://api.deepseek.com/v1", "", false},
-        {"Kimi (Moonshot)", "https://api.moonshot.ai/v1", "", false},
-        {"Qwen (Alibaba)", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "", false},
-    };
-
-    const bool editing = !id.isEmpty() && Util::aiProvider(id).id == id && Util::aiProvider(id).custom;
-    const auto old = editing ? Util::aiProvider(id) : Util::AiProvider();
-
-    QDialog dialog(this);
-    dialog.setWindowTitle(editing ? tr("Edit AI Service") : tr("Add AI Service"));
-    dialog.resize(560, 0);
-    auto *form = new QFormLayout(&dialog);
-    auto *preset = new QComboBox(&dialog);
-    preset->addItem(tr("Choose a preset (optional)"));
-    for (const auto &p : presets)
-        preset->addItem(p.name);
-    auto *name = new QLineEdit(old.name, &dialog);
-    name->setPlaceholderText(tr("e.g. NVIDIA"));
-    auto *url = new QLineEdit(old.baseUrl, &dialog);
-    url->setPlaceholderText("https://integrate.api.nvidia.com/v1");
-    auto *model = new QLineEdit(old.defaultModel, &dialog);
-    model->setPlaceholderText(tr("empty: list the models with ↻ after saving"));
-    auto *photos = new QCheckBox(tr("The model reads photos (send attached pictures)"), &dialog);
-    photos->setChecked(old.photos);
-    auto *key = new QLineEdit(&dialog);
-    key->setEchoMode(QLineEdit::Password);
-    key->setPlaceholderText(editing ? tr("empty: keep the saved key") : tr("paste the API key"));
-    auto *hint = new QLabel(tr("Any OpenAI-compatible service works. The key is kept in your Mac's Keychain and sent "
-                               "only to this URL."),
-                            &dialog);
-    hint->setWordWrap(true);
-    hint->setStyleSheet("color: gray;");
-    if (!editing)
-        form->addRow(tr("Preset:"), preset);
-    form->addRow(tr("Name:"), name);
-    form->addRow(tr("Base URL:"), url);
-    form->addRow(tr("Model:"), model);
-    form->addRow(QString(), photos);
-    form->addRow(tr("API key:"), key);
-    form->addRow(hint);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel, &dialog);
-    form->addRow(buttons);
-    connect(preset, qOverload<int>(&QComboBox::currentIndexChanged), &dialog, [&](int index) {
-        if (index <= 0)
-            return;
-        const Preset &p = presets[index - 1];
-        name->setText(p.name);
-        url->setText(p.url);
-        model->setText(p.model);
-        photos->setChecked(p.photos);
-        if (QString(p.url).contains("ACCOUNT_ID"))
-        {
-            url->setFocus();
-            url->setSelection(url->text().indexOf("ACCOUNT_ID"), 10);
-            hint->setText(tr("Replace ACCOUNT_ID with your Cloudflare Account ID (dash.cloudflare.com > AI > "
-                             "Workers AI > Use REST API). The key is your Workers AI API token."));
-        }
-    });
-    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
-        QString problem;
-        const QUrl parsed(url->text().trimmed());
-        static const QStringList builtIn = {"gemini", "groq", "openai", "claude"};
-        if (name->text().trimmed().isEmpty())
-            problem = tr("Enter a name.");
-        else if (builtIn.contains(name->text().trimmed().toLower()))
-            problem = tr("That name is used by a built-in service; choose another one.");
-        else if (!editing && Util::aiProvider(Util::customAiProviderId(name->text())).id ==
-                                 Util::customAiProviderId(name->text()))
-            problem = tr("A service with this name already exists.");
-        else if (!parsed.isValid() || parsed.host().isEmpty() ||
-                 (parsed.scheme() != "https" &&
-                  !(parsed.scheme() == "http" && (parsed.host() == "localhost" || parsed.host() == "127.0.0.1"))))
-            problem = tr("Enter the https:// base URL of the service.");
-        else if (url->text().contains("ACCOUNT_ID"))
-            problem = tr("Replace ACCOUNT_ID in the URL with your Cloudflare Account ID.");
-        else if (!editing && key->text().trimmed().isEmpty())
-            problem = tr("Paste the API key.");
-        if (!problem.isEmpty())
-        {
-            QMessageBox::warning(&dialog, dialog.windowTitle(), problem);
-            return;
-        }
-        dialog.accept();
-    });
-    if (dialog.exec() != QDialog::Accepted)
-        return QString();
-
-    Util::AiProvider p;
-    p.name = name->text().trimmed();
-    p.baseUrl = url->text().trimmed();
-    p.defaultModel = model->text().trimmed();
-    p.photos = photos->isChecked();
-    p.id = Util::customAiProviderId(p.name);
-    if (editing && old.id != p.id) // renamed: move the key and the backups
-    {
-        const QString oldKey = Util::loadAiKey(old.id);
-        if (key->text().trimmed().isEmpty() && !oldKey.isEmpty())
-            Util::saveAiKey(p.id, oldKey);
-        Util::setBackupAiModels(p.id, Util::backupAiModels(old.id));
-        Util::removeAiKey(old.id);
-        Util::removeCustomAiProvider(old.id);
-    }
-    Util::saveCustomAiProvider(p);
-    if (!key->text().trimmed().isEmpty() && !Util::saveAiKey(p.id, key->text()))
-        QMessageBox::warning(this, tr("API key"),
-                             tr("The key could not be saved in the Keychain (only possible on macOS)."));
-    log(editing ? tr("%1 was updated.").arg(p.name) : tr("%1 was added.").arg(p.name));
-
-    if (p.defaultModel.isEmpty()) // list the models and take the first
-    {
-        const QString savedKey = Util::loadAiKey(p.id);
-        const QStringList models = savedKey.isEmpty() ? QStringList() : Util::listAiModels(p.id, savedKey);
-        if (models.isEmpty())
-        {
-            log(tr("Could not list the models of %1: type a model name in the Model box.").arg(p.name));
-        }
-        else
-        {
-            p.defaultModel = models.first();
-            Util::saveCustomAiProvider(p);
-            log(tr("%1 models found; pick one in the Model box (↻ shows them all).").arg(models.size()));
-        }
-    }
-    return p.id;
-}
-
-bool TestGeneratorDialog::nextAiChoice(QString *provider, QString *key, QString *model, QSet<QString> *tried,
-                                       bool lighter, bool otherServices)
-{
-    tried->insert(*provider + "|" + *model);
-    // 1. The backup models you chose for this service
-    for (const auto &backup : Util::backupAiModels(*provider))
-    {
-        if (!tried->contains(*provider + "|" + backup))
-        {
-            log(tr("Switching to %1.").arg(backup));
-            *model = backup;
-            return true;
-        }
-    }
-    // 2. A lighter (or the newest) model of a built-in service
-    if (!Util::aiProvider(*provider).custom)
-    {
-        const QString other = Util::pickAiModel(*provider, Util::listAiModels(*provider, *key), lighter);
-        if (!other.isEmpty() && !tried->contains(*provider + "|" + other))
-        {
-            log(tr("Switching to %1.").arg(other));
-            *model = other;
-            return true;
-        }
-    }
-    // 3. Another service you have a key for
-    if (!otherServices || !SettingsHelper::isAIUseAnotherProviderWhenLimited())
-        return false;
-    for (const auto &other : Util::aiProviders())
-    {
-        const QString otherModel = Util::currentAiModel(other.id);
-        if (other.id == *provider || otherModel.isEmpty() || tried->contains(other.id + "|" + otherModel))
-            continue;
-        const QString otherKey = Util::loadAiKey(other.id);
-        if (otherKey.isEmpty())
-            continue;
-        log(tr("Switching to %1 (%2).").arg(other.name, otherModel));
-        *provider = other.id;
-        *key = otherKey;
-        *model = otherModel;
-        return true;
-    }
-    return false;
-}
-
-bool TestGeneratorDialog::updateKeyStatus()
-{
-    const auto info = Util::aiProvider(provider());
-    const bool has = !Util::loadAiKey(info.id).isEmpty();
-    keyStatus->setText(has ? tr("Saved in your Keychain")
-                       : info.keyUrl.isEmpty()
-                           ? tr("No key yet: click Set Key...")
-                           : tr("No key yet: <a href=\"%1\">get a free key</a>").arg(info.keyUrl));
-    return has;
-}
-
-QByteArray TestGeneratorDialog::pngOf(QImage image)
-{
-    // Big enough to read small text, small enough to send quickly
-    if (image.width() > 1600)
-        image = image.scaledToWidth(1600, Qt::SmoothTransformation);
-    if (image.height() > 4000)
-        image = image.scaledToHeight(4000, Qt::SmoothTransformation);
-    QByteArray png;
-    QBuffer buffer(&png);
-    buffer.open(QIODevice::WriteOnly);
-    image.save(&buffer, "PNG");
-    return png;
-}
-
 void TestGeneratorDialog::loadPhoto()
 {
-    if (!photo.isEmpty() || photoFile.isEmpty() || !QFileInfo::exists(photoFile))
+    if (!photo.isEmpty() || photoFile.isEmpty())
         return;
     QString error;
-    if (photoFile.endsWith(".pdf", Qt::CaseInsensitive))
-    {
-        if (!Util::renderPdfPage(photoFile, 0, 1400, &photo, &error))
-            log(tr("Could not read the PDF page: %1").arg(error));
-    }
-    else
-    {
-        const QImage image(photoFile);
-        if (image.isNull())
-            log(tr("Could not read the picture %1.").arg(QFileInfo(photoFile).fileName()));
-        else
-            photo = pngOf(image);
-    }
+    if (!loadPhotoForAi(photoFile, &photo, &error))
+        log(error);
     updatePhotoLabel(QFileInfo(photoFile).fileName());
 }
 
@@ -931,100 +465,6 @@ void TestGeneratorDialog::updatePhotoLabel(const QString &name)
         photoLabel->setText(tr("photo: %1").arg(name));
     else
         photoLabel->setText(tr("photo: %1 (%2)").arg(name, bytesText(photo.size())));
-}
-
-void TestGeneratorDialog::ask()
-{
-    const QString question = questionEdit->text().trimmed();
-    if (running || question.isEmpty())
-        return;
-
-    QString text = question + "\n";
-    const QString statement = statementEdit->toPlainText().trimmed();
-    if (includeStatement->isChecked() && !statement.isEmpty())
-        text += "\nProblem statement:\n" + statement.left(12000) + "\n";
-    if (includeStatement->isChecked() && !ctx.sampleInputs.isEmpty())
-        text += "\n" + sampleBlock(ctx.sampleInputs, ctx.sampleOutputs);
-    if (includeCode->isChecked() && !ctx.userCode.trimmed().isEmpty())
-        text += "\nMy code:\n```cpp\n" + ctx.userCode + "\n```\n";
-    QByteArray image;
-    if (includePhoto->isChecked())
-    {
-        loadPhoto();
-        image = photo;
-    }
-    // Nothing describes the problem: do not spend a request on it
-    const bool hasCode = includeCode->isChecked() && !ctx.userCode.trimmed().isEmpty();
-    if (statement.isEmpty() && image.isEmpty() && !hasCode)
-    {
-        answerView->setVisible(true);
-        answerView->setPlainText(
-            tr("Nothing was sent: the statement box is empty and no photo is attached.\n\n"
-               "Paste the statement above, or click Paste Photo after a screenshot (Cmd+Ctrl+Shift+4), "
-               "or tick \"my code\".\n\n"
-               "To fill it automatically, parse the problem with Competitive Companion version 2 "
-               "(CompetitiveCompanion-auto-submit.zip): it sends the statement with the samples."));
-        return;
-    }
-
-    const QString provider = this->provider();
-    const QString model = modelBox->currentText().trimmed().isEmpty() ? Util::aiProvider(provider).defaultModel
-                                                                      : modelBox->currentText().trimmed();
-    if (SettingsHelper::isAIAskBeforeSending())
-    {
-        const auto permission = askAiPermission(this, model, text, image);
-        if (!permission.allowed)
-            return;
-        text = permission.text;
-        if (!permission.sendImage)
-            image.clear();
-    }
-    const QString key = aiKey(this, provider);
-    updateKeyStatus();
-    if (key.isEmpty())
-        return;
-
-    setRunning(true);
-    progress->setRange(0, 0);
-    answerView->setVisible(true);
-    QString usedProvider = provider, usedKey = key, usedModel = model;
-    QSet<QString> tried;
-    Util::AiReply reply;
-    for (int switches = 0; switches <= 6; ++switches)
-    {
-        answerView->setPlainText(tr("Asking %1 (%2)...").arg(Util::aiProvider(usedProvider).name, usedModel));
-        Util::AiRequest request;
-        request.provider = usedProvider;
-        request.key = usedKey;
-        request.model = usedModel;
-        request.system = "You are an expert competitive programmer and a patient teacher. Answer the question "
-                         "clearly and briefly, in Markdown. Use C++ for code.";
-        request.user = text;
-        request.imagePng = image;
-        request.reasoningEffort = "medium";
-        request.cancelled = [this] { return stopRequested; };
-        reply = Util::askAI(request);
-        if (reply.photoDropped)
-            log(tr("%1 cannot read photos: only the text was sent.").arg(usedModel));
-        if (!(reply.rateLimited || reply.modelMissing) || stopRequested)
-            break;
-        log(reply.error.left(300));
-        if (!nextAiChoice(&usedProvider, &usedKey, &usedModel, &tried, true, reply.rateLimited))
-            break;
-    }
-    if (reply.ok && usedProvider != provider)
-        log(tr("Answered by %1 (%2).").arg(Util::aiProvider(usedProvider).name, usedModel));
-    if (reply.ok)
-        answerView->setMarkdown(reply.text);
-    else
-        answerView->setPlainText(reply.error);
-    if (reply.unauthorized)
-    {
-        Util::removeAiKey(usedProvider);
-        updateKeyStatus();
-    }
-    progress->setRange(0, 1);
-    setRunning(false);
 }
 
 void TestGeneratorDialog::reject()
@@ -1224,7 +664,6 @@ void TestGeneratorDialog::setRunning(bool on)
     running = on;
     stopRequested = false;
     generateButton->setEnabled(!on);
-    askButton->setEnabled(!on);
     stopButton->setEnabled(on);
     if (!on)
         progress->setRange(0, std::max(1, progress->maximum()));
@@ -1245,7 +684,7 @@ bool TestGeneratorDialog::compile(const QString &code, const QString &name, QStr
     file.close();
 
     QString errors;
-    if (!Util::compileCpp(ctx.compileCommand, SettingsHelper::getLiveCheckCompiler(), source, *binary, &errors,
+    if (!Util::compileCpp(ctx.compileCommand, SettingsHelper::getTestGeneratorCompiler(), source, *binary, &errors,
                           [this] { return stopRequested; }))
     {
         lastCompileErrors = errors;
@@ -1294,6 +733,7 @@ bool TestGeneratorDialog::verifyReference(const QString &binary, QString *failur
 
 QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
 {
+    aiExplanation.clear();
     // What is sent: the statement (or the constraints you set), the samples and the time limit. Never your code.
     QString text;
     if (!ctx.problemName.isEmpty())
@@ -1327,10 +767,8 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
     loadPhoto();
     const QByteArray image = photo;
 
-    QString provider = this->provider();
-    QString model = modelBox->currentText().trimmed();
-    if (model.isEmpty())
-        model = Util::aiProvider(provider).defaultModel;
+    QString provider = picker->provider();
+    QString model = picker->model();
     AiPermission permission;
     permission.text = text;
     permission.sendImage = !image.isEmpty();
@@ -1343,12 +781,16 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (!permission.allowed)
             return tr("Cancelled: nothing was sent.");
     }
-    QString key = aiKey(this, provider);
-    updateKeyStatus();
+    QString key = picker->key();
     if (key.isEmpty())
         return tr("No %1 API key: nothing was sent.").arg(Util::aiProvider(provider).name);
 
     QSet<QString> tried; // service|model pairs that already failed
+    const auto logger = [this](const QString &message) { log(message); };
+    while (Util::isAiModelLimited(provider, model) &&
+           Util::nextAiChoice(&provider, &key, &model, &tried, true, true, logger))
+    {
+    }
     bool photoNoted = false;
 
     QString extra;
@@ -1388,7 +830,7 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         {
             log(reply.error.left(300));
             const QString before = provider;
-            if (nextAiChoice(&provider, &key, &model, &tried, false, false))
+            if (Util::nextAiChoice(&provider, &key, &model, &tried, false, false, logger))
             {
                 if (provider == before)
                     Util::setCurrentAiModel(provider, model);
@@ -1401,7 +843,7 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (reply.rateLimited && switches < 6)
         {
             log(reply.error.left(300));
-            if (nextAiChoice(&provider, &key, &model, &tried, true, true))
+            if (Util::nextAiChoice(&provider, &key, &model, &tried, true, true, logger))
             {
                 ++switches;
                 --attempt;
@@ -1411,11 +853,15 @@ QString TestGeneratorDialog::askAi(QString *reference, QString *generator)
         if (reply.unauthorized)
         {
             Util::removeAiKey(provider); // ask for a new key next time
-            updateKeyStatus();
+            picker->reload();
         }
         if (!reply.ok)
             return reply.error;
 
+        {
+            const int at = reply.text.lastIndexOf("EXPLANATION:");
+            aiExplanation = at < 0 ? QString() : reply.text.mid(at + 12).trimmed().left(4000);
+        }
         *reference = Util::codeBlock(reply.text, "REFERENCE");
         *generator = Util::codeBlock(reply.text, "GENERATOR");
         if (reference->isEmpty() && generator->isEmpty())
@@ -1577,6 +1023,7 @@ void TestGeneratorDialog::generateTests()
     progress->setRange(0, count);
     progress->setValue(0);
     QList<QPair<QString, QString>> tests;
+    QStringList madeTests;
     QSet<QString> seen;
     for (const auto &input : ctx.sampleInputs)
         seen.insert(input.trimmed());
@@ -1671,6 +1118,9 @@ void TestGeneratorDialog::generateTests()
         }
         tests.push_back({input, expected});
         log(tr("Test %1: %2 (%3)").arg(i + 1).arg(Util::shapeName(shape), bytesText(input.toUtf8().size())));
+        madeTests.push_back(QString("- Test %1: %2 (%3)")
+                                .arg(i + 1)
+                                .arg(Util::shapeName(shape), bytesText(input.toUtf8().size())));
         progress->setValue(i + 1);
     }
 
@@ -1698,6 +1148,9 @@ void TestGeneratorDialog::generateTests()
             ctx.addToPanel(tests);
             log(tr("Added %1 tests to the test cases panel.").arg(tests.size()));
         }
+        // What the AI's tests check, for the Explanation tab
+        if (!aiExplanation.isEmpty() && ctx.explain)
+            ctx.explain(QString("%1\n\n**%2**\n%3").arg(aiExplanation, tr("Tests made:"), madeTests.join('\n')));
     }
     setRunning(false);
 }

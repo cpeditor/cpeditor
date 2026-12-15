@@ -819,38 +819,13 @@
       "tip": "Every time you save with Cmd+S / Ctrl+S, CP Editor compiles your code and runs all test cases."
   },
   {
-      "name": "Live Check/Enable",
-      "desc": "Check for errors while you type (C++)",
-      "type": "bool",
-      "default": true,
-      "tip": "About a second after you stop typing, your compiler checks the code (-fsyntax-only, nothing is built) and errors are underlined. Hover an underline to see the message and a fix hint.\nUses your compile command; on a Mac, Homebrew GCC (g++-NN) is found automatically. Nothing to install."
-  },
-  {
-      "name": "Live Check/Delay",
-      "desc": "Wait after typing (milliseconds)",
-      "type": "int",
-      "default": 1500,
-      "param": "QVariantList {300, 10000}",
-      "depends": [
-          {
-              "name": "Live Check/Enable"
-          }
-      ],
-      "tip": "How long CP Editor waits after your last key press before checking. Longer saves battery."
-  },
-  {
-      "name": "Live Check/Compiler",
-      "desc": "Compiler (empty: find it automatically)",
+      "name": "Test Generator/Compiler",
+      "desc": "Compiler for the test generator and complexity tool (empty: find it automatically)",
       "type": "QString",
       "default": "",
       "ui": "PathItem",
       "param": "PathItem::Executable",
-      "depends": [
-          {
-              "name": "Live Check/Enable"
-          }
-      ],
-      "tip": "Empty: the program of your C++ compile command; if that is Apple's g++/c++, the newest Homebrew g++-NN in /opt/homebrew/bin or /usr/local/bin.\nAlso used by the test generator and the complexity tool."
+      "tip": "Empty: the program of your C++ compile command; if that is Apple's g++/c++, the newest Homebrew g++-NN in /opt/homebrew/bin or /usr/local/bin."
   },
   {
       "name": "Test Generator/Enable",
@@ -1027,6 +1002,13 @@
       "tip": "Shows the AI's reference solution before it runs (only while the window is open). AI code always runs in a sandbox: no internet, no access to your files."
   },
   {
+      "name": "Explanation/Enable",
+      "desc": "Explanation tab next to Messages (AI)",
+      "type": "bool",
+      "default": false,
+      "tip": "Adds an Explanation tab next to Messages: Explain problem, Topics & idea, Hint, Explain my code, Why wrong / TLE, and your own questions with a photo. It also shows the problem page's own sample explanation and what the AI-generated tests check.\nUses the AI service chosen in the tab (keys in your Keychain). Nothing is sent until you click a button. Off: not created at all."
+  },
+  {
       "name": "Complexity/Enable",
       "desc": "Complexity tool (\"Complexity\" tab next to Messages)",
       "type": "bool",
@@ -1048,7 +1030,7 @@
   },
   {
       "name": "Complexity/AI Explanation",
-      "desc": "Allow asking Gemini to explain the complexity",
+      "desc": "AI mode (a Local / AI switch and \"Explain with AI\")",
       "type": "bool",
       "default": false,
       "depends": [
@@ -1056,7 +1038,7 @@
               "name": "Complexity/Enable"
           }
       ],
-      "tip": "Shows an \"Explain with AI\" button. It sends your code and the measurements to Gemini when you click it."
+      "tip": "Adds a Local / AI switch to the Complexity tab. AI reads your code and the limits and tells the time and memory complexity, whether it fits, and what to change. Local also gets an \"Explain with AI\" button for the measurements. Sends your code only when you click."
   },
   {
     "name": "Hotkey/Format",

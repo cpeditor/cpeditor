@@ -624,6 +624,13 @@ bool TestCases::isChecked(int index) const
     return VALIDATE_INDEX(index) ? testcases[index]->isChecked() : false;
 }
 
+TestCase::Verdict TestCases::verdict(int index) const
+{
+    if (index < 0 || index >= testcases.size())
+        return TestCase::UNKNOWN;
+    return testcases[index]->verdict();
+}
+
 void TestCases::setVerdict(int index, TestCase::Verdict verdict)
 {
     if (VALIDATE_INDEX(index))

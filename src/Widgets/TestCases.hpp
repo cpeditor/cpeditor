@@ -90,6 +90,7 @@ class TestCases : public QWidget
 
   public slots:
     void setVerdict(int index, TestCase::Verdict verdict);
+    TestCase::Verdict verdict(int index) const;
 
   signals:
     void checkerChanged();

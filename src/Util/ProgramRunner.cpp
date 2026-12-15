@@ -10,7 +10,6 @@
  */
 
 #include "Util/ProgramRunner.hpp"
-#include "Util/LiveCheck.hpp"
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -234,5 +233,40 @@ bool sameOutput(const QString &a, const QString &b)
         return lines;
     };
     return normalize(a) == normalize(b);
+}
+
+// PATH with Homebrew and the macOS SDK, so Homebrew GCC finds the system headers when CP Editor is opened from Finder
+QProcessEnvironment compilerEnvironment()
+{
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+#ifdef Q_OS_MACOS
+    // Homebrew tools
+    QStringList path = env.value("PATH").split(':', Qt::SkipEmptyParts);
+    for (const QString &dir : {QString("/usr/local/bin"), QString("/opt/homebrew/bin")})
+    {
+        if (!path.contains(dir) && QFileInfo(dir).isDir())
+            path.prepend(dir);
+    }
+    env.insert("PATH", path.join(':'));
+    // The macOS SDK (system headers) for Homebrew GCC
+    if (!env.contains("SDKROOT"))
+    {
+        static QString sdk;
+        static bool looked = false;
+        if (!looked)
+        {
+            looked = true;
+            QProcess xcrun;
+            xcrun.start("/usr/bin/xcrun", {"--show-sdk-path"});
+            if (xcrun.waitForFinished(5000) && xcrun.exitCode() == 0)
+                sdk = QString::fromLocal8Bit(xcrun.readAllStandardOutput()).trimmed();
+            if (sdk.isEmpty() && QFileInfo::exists("/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"))
+                sdk = "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk";
+        }
+        if (!sdk.isEmpty())
+            env.insert("SDKROOT", sdk);
+    }
+#endif
+    return env;
 }
 } // namespace Util

@@ -58,6 +58,7 @@ struct CompanionData;
 namespace Widgets
 {
 class ComplexityPanel;
+class ExplanationPanel;
 class TestGeneratorDialog;
 } // namespace Widgets
 
@@ -175,7 +176,6 @@ class MainWindow : public QMainWindow
      * @brief check the code for errors with the compiler (-fsyntax-only) after a pause in typing
      * @param now check right away instead of after the delay
      */
-    void scheduleLiveCheck(bool now = false);
 
     void showTestGenerator();
 
@@ -273,25 +273,19 @@ class MainWindow : public QMainWindow
     QTimer *autoSaveTimer = nullptr;
 
     // Live error checking (the compiler with -fsyntax-only)
-    QTimer *liveCheckTimer = nullptr;
-    QProcess *liveCheckProcess = nullptr;
-    QTemporaryDir *liveCheckDir = nullptr;
-    QString liveCheckedText;
-    QString liveCheckCompiler;   // the compiler in use, told once in Messages
-    QString liveCheckLastStatus; // the last message, not repeated
-    void runLiveCheck();
-    void liveCheckStatus(const QString &message, bool problem);
-    void onLiveCheckFinished();
 
     // Test generator and complexity tool
     QTabWidget *messageTabs = nullptr;
     Widgets::ComplexityPanel *complexityPanel = nullptr;
+    Widgets::ExplanationPanel *explanationPanel = nullptr;
     QPointer<Widgets::TestGeneratorDialog> generatorDialog;
     QString problemStatement; // from Competitive Companion or an imported PDF / text file
     QString statementFile;    // an imported PDF or image
     int memoryLimitMb = 0;    // from Competitive Companion, 0: the setting
     int sampleTestCount = -1; // the number of sample tests from Competitive Companion, -1: unknown
     void applyComplexityMode();
+    void applyExplanationMode();
+    void updateMessageTabs();
     // The sample tests (not the generated ones): (inputs, expected outputs)
     QPair<QStringList, QStringList> sampleTests() const;
 

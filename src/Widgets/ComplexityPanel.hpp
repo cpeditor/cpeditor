@@ -23,7 +23,14 @@ class QLabel;
 class QLineEdit;
 class QProgressBar;
 class QPushButton;
+class QStackedWidget;
 class QTextBrowser;
+class QToolButton;
+
+namespace Util
+{
+struct AiCall;
+}
 
 namespace Widgets
 {
@@ -77,7 +84,8 @@ class ComplexityPanel : public QWidget
   public:
     struct Context
     {
-        QString code; // the code in the editor (runs locally)
+        QString code;      // the code in the editor (runs locally)
+        QString statement; // for the AI mode
         QString language;
         QString compileCommand;
         QStringList sampleInputs;
@@ -98,6 +106,8 @@ class ComplexityPanel : public QWidget
   private:
     void analyse();
     void explainWithAi();
+    void analyseWithAi();
+    void askAi(const QString &system, const QString &text, QTextBrowser *output, const std::function<void(bool)> &busy);
     void setRunning(bool on);
     void status(const QString &message);
 
@@ -114,6 +124,14 @@ class ComplexityPanel : public QWidget
     QLabel *hints = nullptr;
     ComplexityChart *timeChart = nullptr, *memoryChart = nullptr;
     QTextBrowser *aiText = nullptr;
+    QWidget *modeBar = nullptr;
+    QToolButton *localMode = nullptr, *aiMode = nullptr;
+    QStackedWidget *pages = nullptr;
+    QPushButton *aiAnalyseButton = nullptr, *aiStopButton = nullptr;
+    QLabel *aiStatus = nullptr;
+    QProgressBar *aiBusy = nullptr;
+    QTextBrowser *aiPageText = nullptr;
+    std::shared_ptr<Util::AiCall> aiCall;
     QString lastReport; // measurements, for the AI explanation
 };
 } // namespace Widgets

@@ -277,13 +277,14 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 "Competitive Companion/Ready File For Other Sites",
                 "Competitive Companion/Use Template For Other Sites", "Competitive Companion/Short Tab Names",}, false)
             .page(TRKEY("Test Import"), {"Test Import/Enable", "Test Import/Use Document Reader"})
-            .page(TRKEY("Live Error Checking"), {"Live Check/Enable", "Live Check/Delay", "Live Check/Compiler"})
             .page(TRKEY("Test Generator"),
                   {"Test Generator/Enable", "Test Generator/Count", "Test Generator/Smallest",
                    "Test Generator/Largest", "Test Generator/All Equal", "Test Generator/Sorted",
-                   "Test Generator/Reverse Sorted", "Test Generator/Many Tiny", "Test Generator/Random"})
+                   "Test Generator/Reverse Sorted", "Test Generator/Many Tiny", "Test Generator/Random",
+                   "Test Generator/Compiler"})
             .page(TRKEY("AI"), {"AI/Gemini Model", "AI/Groq Model", "AI/OpenAI Model", "AI/Claude Model",
                    "AI/Use Another Provider When Limited", "AI/Ask Before Sending", "AI/Show Code Before Running"})
+            .page(TRKEY("Explanation"), {"Explanation/Enable"})
             .page(TRKEY("Complexity"), {"Complexity/Enable", "Complexity/Memory Limit", "Complexity/AI Explanation"})
             .page(TRKEY("Problem Templates"), {"Competitive Companion/Contest Template",
                 "Competitive Companion/Codeforces Template", "Competitive Companion/CodeChef Template",

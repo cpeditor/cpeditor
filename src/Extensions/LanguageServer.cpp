@@ -232,8 +232,6 @@ void LanguageServer::onLSPServerNotificationArrived(QString const &method, QJson
 {
     if (method == "textDocument/publishDiagnostics" && m_editor != nullptr) // Linting
     {
-        if (language == "C++" && SettingsHelper::isLiveCheckEnable())
-            return; // live error checking with the compiler shows the C++ errors
         m_editor->clearSquiggle();
         QJsonArray doc = QJsonDocument::fromVariant(param.toVariantMap()).object()["diagnostics"].toArray();
         for (auto e : doc)

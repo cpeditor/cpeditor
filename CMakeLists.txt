@@ -269,14 +269,16 @@ add_executable(cpeditor
     src/Util/TestImport.hpp
     src/Util/TestGenerator.cpp
     src/Util/TestGenerator.hpp
-    src/Util/LiveCheck.cpp
-    src/Util/LiveCheck.hpp
     src/Util/ProgramRunner.cpp
     src/Util/ProgramRunner.hpp
     src/Util/AiClient.cpp
     src/Util/AiClient.hpp
     src/Widgets/AiPermission.cpp
     src/Widgets/AiPermission.hpp
+    src/Widgets/AiServicePicker.cpp
+    src/Widgets/AiServicePicker.hpp
+    src/Widgets/ExplanationPanel.cpp
+    src/Widgets/ExplanationPanel.hpp
     src/Widgets/ComplexityPanel.cpp
     src/Widgets/ComplexityPanel.hpp
     src/Widgets/TestGeneratorDialog.cpp

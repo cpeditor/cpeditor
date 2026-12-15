@@ -36,6 +36,8 @@ class QTextBrowser;
 
 namespace Widgets
 {
+class AiServicePicker;
+
 struct GeneratorContext
 {
     QString problemName;
@@ -47,7 +49,8 @@ struct GeneratorContext
     QString userCode;       // the code in the editor (only run locally, never sent)
     int timeLimitMs = 2000;
     std::function<void(const QList<QPair<QString, QString>> &)> addToPanel;
-    std::function<void(const QString &)> notify; // a message in the Messages panel
+    std::function<void(const QString &)> notify;  // a message in the Messages panel
+    std::function<void(const QString &)> explain; // the AI's explanation of the tests (Markdown), for the Explanation tab
 };
 
 class TestGeneratorDialog : public QDialog
@@ -62,21 +65,10 @@ class TestGeneratorDialog : public QDialog
     }
 
   private:
-    QString provider() const;
     bool inputsFromAi() const;
     QString expectedFrom() const;
-    void loadModels();
-    bool updateKeyStatus();
-    void fillProviders(const QString &select);
-    void updateProviderUi();
-    QString editCustomProvider(const QString &id); // empty id: add a new one; returns the id, empty if cancelled
-    void chooseBackups();
-    bool nextAiChoice(QString *provider, QString *key, QString *model, QSet<QString> *tried, bool lighter,
-                      bool otherServices);
-    static QByteArray pngOf(QImage image);
     void loadPhoto();
     void updatePhotoLabel(const QString &name);
-    void ask();
     void buildConstraintsForm(QWidget *box);
     bool readConstraints(Util::Constraints *constraints);
     void generate();
@@ -105,14 +97,10 @@ class TestGeneratorDialog : public QDialog
     QSpinBox *countBox = nullptr;
     QTabWidget *tabs = nullptr;
     QComboBox *localExpected = nullptr;
-    QComboBox *providerBox = nullptr, *modelBox = nullptr, *aiInputs = nullptr;
-    QLabel *keyStatus = nullptr, *photoLabel = nullptr, *backupLabel = nullptr, *photoNote = nullptr;
-    QPushButton *editProvider = nullptr, *removeProvider = nullptr;
+    QComboBox *aiInputs = nullptr;
+    AiServicePicker *picker = nullptr;
+    QLabel *photoLabel = nullptr, *photoNote = nullptr;
     QPlainTextEdit *statementEdit = nullptr;
-    QLineEdit *questionEdit = nullptr;
-    QPushButton *askButton = nullptr;
-    QCheckBox *includeStatement = nullptr, *includePhoto = nullptr, *includeCode = nullptr;
-    QTextBrowser *answerView = nullptr;
     QString photoFile; // a picture or PDF of the statement (read only when it is sent)
     QByteArray photo;  // PNG
     QComboBox *destination = nullptr;
@@ -126,6 +114,7 @@ class TestGeneratorDialog : public QDialog
     QPushButton *generateButton = nullptr, *stopButton = nullptr;
 
     QString lastCompileErrors;
+    QString aiExplanation; // the AI's explanation of its solution and tests
     bool running = false;
     bool stopRequested = false;
 };

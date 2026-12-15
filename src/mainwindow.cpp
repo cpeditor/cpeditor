@@ -34,10 +34,10 @@
 #include "Settings/PreferencesWindow.hpp"
 #include "Util/CompileHints.hpp"
 #include "Util/FileUtil.hpp"
-#include "Util/LiveCheck.hpp"
 #include "Util/ProgramRunner.hpp"
 #include "Util/Util.hpp"
 #include "Widgets/ComplexityPanel.hpp"
+#include "Widgets/ExplanationPanel.hpp"
 #include "Widgets/Stopwatch.hpp"
 #include "Widgets/StressTesting.hpp"
 #include "Widgets/TestCase.hpp"
@@ -87,10 +87,6 @@ MainWindow::MainWindow(int index, AppWindow *parent)
     messageTabs->addTab(log, tr("Messages"));
     ui->messageLoggerLayout->addWidget(messageTabs);
 
-    liveCheckTimer = new QTimer(this);
-    liveCheckTimer->setSingleShot(true);
-    connect(liveCheckTimer, &QTimer::timeout, this, &MainWindow::runLiveCheck);
-
     testcases = new Widgets::TestCases(log, this);
     ui->testCasesLayout->addWidget(testcases);
     connect(testcases, &Widgets::TestCases::checkerChanged, this, &MainWindow::updateChecker);
@@ -98,6 +94,8 @@ MainWindow::MainWindow(int index, AppWindow *parent)
     connect(testcases, &Widgets::TestCases::generateRequested, this, &MainWindow::showTestGenerator);
     connect(testcases, &Widgets::TestCases::statementImported, this, [this](const QString &text, const QString &file) {
         problemStatement = text;
+        if (explanationPanel != nullptr)
+            explanationPanel->problemLoaded();
         statementFile = file;
     });
 
@@ -144,7 +142,6 @@ MainWindow::~MainWindow()
 
     delete cftool;
     delete tmpDir;
-    delete liveCheckDir;
     if (generatorDialog != nullptr && !generatorDialog->isRunning())
         generatorDialog->deleteLater();
 
@@ -851,6 +848,8 @@ void MainWindow::applyCompanion(const Extensions::CompanionData &data)
     statementFile.clear();
     memoryLimitMb = data.doc["memoryLimit"].toInt();
     sampleTestCount = static_cast<int>(data.testcases.size());
+    if (explanationPanel != nullptr)
+        explanationPanel->problemLoaded();
     setProblemURL(data.url);
 
     if (SettingsHelper::isCompetitiveCompanionSetTimeLimitForTab())
@@ -941,19 +940,8 @@ void MainWindow::applySettings(const QString &pagePath)
     if (pageChanged("Extensions/Complexity"))
         applyComplexityMode();
 
-    if (pageChanged("Extensions/Live Error Checking"))
-    {
-        if (SettingsHelper::isLiveCheckEnable())
-        {
-            scheduleLiveCheck(true);
-        }
-        else
-        {
-            liveCheckTimer->stop();
-            if (!SettingsHelper::isLSPUseLintingCpp())
-                editor->clearSquiggle();
-        }
-    }
+    if (pageChanged("Extensions/Explanation"))
+        applyExplanationMode();
 
     if (pageChanged("Appearance/Font"))
     {
@@ -1075,10 +1063,6 @@ void MainWindow::setLanguage(const QString &lang)
     if (language != "Python" && language != "Java")
         language = "C++";
     editor->applySettings(language);
-    if (language == "C++")
-        scheduleLiveCheck(true);
-    else if (liveCheckTimer != nullptr)
-        liveCheckTimer->stop();
     customCompileCommand.clear();
     ui->changeLanguageButton->setText(language);
     updateCompileAndRunButtons();
@@ -1544,166 +1528,7 @@ void MainWindow::onTextChanged()
     {
         autoSaveTimer->start();
     }
-    scheduleLiveCheck();
     emit editorTextChanged(this);
-}
-
-// ***************************** Live error checking ****************************
-
-void MainWindow::scheduleLiveCheck(bool now)
-{
-    if (liveCheckTimer == nullptr || !SettingsHelper::isLiveCheckEnable() || language != "C++")
-        return;
-    if (now)
-        liveCheckedText.clear(); // check again even if the text did not change (the underlines were cleared)
-    liveCheckTimer->start(now ? 0 : SettingsHelper::getLiveCheckDelay());
-}
-
-void MainWindow::runLiveCheck()
-{
-    if (!SettingsHelper::isLiveCheckEnable() || language != "C++" || editor == nullptr)
-        return;
-    if (liveCheckProcess != nullptr && liveCheckProcess->state() != QProcess::NotRunning)
-    {
-        liveCheckTimer->start(300); // one check at a time: try again when it is done
-        return;
-    }
-    const QString text = editor->toPlainText();
-    if (text == liveCheckedText)
-        return;
-
-    QStringList args = QProcess::splitCommand(compileCommand());
-    const QString program = args.isEmpty() ? QString("g++") : args.takeFirst();
-    QString compiler = Util::resolveCompiler(program, SettingsHelper::getLiveCheckCompiler());
-    if (compiler.isEmpty())
-    {
-        static bool asked = false; // ask once per session
-        if (asked)
-            return;
-        asked = true;
-        QMessageBox::information(this, tr("Live Error Checking"),
-                                 tr("No C++ compiler was found for checking errors while you type.\nPlease choose "
-                                    "g++ (with Homebrew: /opt/homebrew/bin/g++-15 or similar). It is remembered."));
-        const QString path = QFileDialog::getOpenFileName(this, tr("Choose g++"), "/opt/homebrew/bin");
-        if (path.isEmpty())
-            return;
-        SettingsHelper::setLiveCheckCompiler(path);
-        compiler = path;
-    }
-
-    if (liveCheckDir == nullptr)
-        liveCheckDir = new QTemporaryDir();
-    if (!liveCheckDir->isValid())
-        return;
-    const QString source = liveCheckDir->filePath("live.cpp");
-    QFile file(source);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
-        return;
-    file.write(text.toUtf8());
-    file.close();
-
-    // Your own flags (-std=..., -D...), without output files
-    QStringList checkArgs;
-    for (int i = 0; i < args.size(); ++i)
-    {
-        if (args[i] == "-o")
-        {
-            ++i;
-            continue;
-        }
-        if (args[i] == "-c" || args[i].startsWith("-o"))
-            continue;
-        checkArgs << args[i];
-    }
-    if (!isUntitled())
-        checkArgs << "-I" + QFileInfo(filePath).absolutePath();
-    checkArgs << "-fsyntax-only"
-              << "-fdiagnostics-color=never" << source;
-
-    if (liveCheckProcess == nullptr)
-    {
-        liveCheckProcess = new QProcess(this);
-        liveCheckProcess->setProcessEnvironment(Util::compilerEnvironment());
-        connect(liveCheckProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
-                &MainWindow::onLiveCheckFinished);
-        connect(liveCheckProcess, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
-            if (error == QProcess::FailedToStart)
-                liveCheckStatus(tr("Could not start %1. Choose your g++ in Preferences > Extensions > Live Error "
-                                   "Checking > Compiler (for Homebrew GCC: /opt/homebrew/bin/g++-15).")
-                                    .arg(liveCheckProcess->program()),
-                                true);
-        });
-    }
-    if (compiler != liveCheckCompiler)
-    {
-        liveCheckCompiler = compiler;
-        liveCheckStatus(tr("Checking errors while you type with %1.").arg(compiler), false);
-    }
-    liveCheckedText = text;
-    liveCheckProcess->start(compiler, checkArgs);
-}
-
-void MainWindow::liveCheckStatus(const QString &message, bool problem)
-{
-    if (message == liveCheckLastStatus)
-        return; // say it once
-    liveCheckLastStatus = message;
-    if (problem)
-        log->warn(tr("Live Error Checking"), message, false);
-    else
-        log->info(tr("Live Error Checking"), message);
-}
-
-void MainWindow::onLiveCheckFinished()
-{
-    if (editor == nullptr || liveCheckProcess == nullptr)
-        return;
-    const QString output =
-        QString::fromLocal8Bit(liveCheckProcess->readAllStandardError() + liveCheckProcess->readAllStandardOutput());
-    if (language != "C++" || !SettingsHelper::isLiveCheckEnable())
-        return;
-    if (editor->toPlainText() != liveCheckedText)
-    {
-        scheduleLiveCheck(); // the code changed while checking
-        return;
-    }
-
-    QStringList driverErrors;
-    const auto diagnostics = Util::parseCompilerDiagnostics(output, "live.cpp", &driverErrors);
-    if (!driverErrors.isEmpty())
-        liveCheckStatus(tr("The compiler says: %1\nCheck your compile command or choose another compiler in "
-                           "Preferences > Extensions > Live Error Checking.")
-                            .arg(driverErrors.first()),
-                        true);
-    else if (liveCheckProcess->exitCode() != 0 && diagnostics.isEmpty())
-        liveCheckStatus(tr("The compiler failed without a message I can show: %1").arg(output.left(300)), true);
-
-    editor->clearSquiggle();
-    int shown = 0;
-    for (const auto &d : diagnostics)
-    {
-        if (shown >= 60)
-            break;
-        const QString blockText = editor->document()->findBlockByNumber(d.line - 1).text();
-        const int column = std::min(d.column, static_cast<int>(blockText.size()));
-        int end = column;
-        while (end < blockText.size() && (blockText[end].isLetterOrNumber() || blockText[end] == '_'))
-            ++end;
-        if (end == column)
-            end = std::max(column + 1, static_cast<int>(column == 0 ? blockText.size() : column + 1));
-
-        QString tooltip = d.message;
-        const QStringList fixes = Util::compileErrorHints(
-            QString("live.cpp:%1:%2: error: %3").arg(d.line).arg(d.column + 1).arg(d.message), 2);
-        for (const auto &fix : fixes)
-            tooltip += "\n" + tr("Fix: %1").arg(fix);
-
-        editor->addSquiggle(d.error ? Editor::CodeEditor::SeverityLevel::Error
-                                    : Editor::CodeEditor::SeverityLevel::Warning,
-                            {d.line, column}, {d.line, end}, tooltip);
-        ++shown;
-    }
-    editor->highlightAllSquiggle();
 }
 
 // ***************************** Test generator and complexity ****************************
@@ -1767,6 +1592,14 @@ void MainWindow::showTestGenerator()
         if (self) // the tab may have been closed while generating
             add(tests);
     };
+    context.explain = [self](const QString &markdown) {
+        if (self && self->explanationPanel != nullptr)
+            self->explanationPanel->addSection(tr("Tests from the AI generator"), markdown);
+        else if (self)
+            self->log->info(tr("Test Generator"),
+                            tr("The AI explained its tests: turn on the Explanation tab in Preferences > Extensions "
+                               "> Explanation to see it."));
+    };
     // A separate window (not owned by this tab) so it can keep working in the background
     generatorDialog = new Widgets::TestGeneratorDialog(context, nullptr);
     generatorDialog->setAttribute(Qt::WA_DeleteOnClose);
@@ -1782,6 +1615,7 @@ void MainWindow::applyComplexityMode()
             [this] {
                 Widgets::ComplexityPanel::Context context;
                 context.code = editor->toPlainText();
+                context.statement = problemStatement;
                 context.language = language;
                 context.compileCommand = compileCommand();
                 context.sampleInputs = sampleTests().first;
@@ -1801,10 +1635,59 @@ void MainWindow::applyComplexityMode()
         complexityPanel->deleteLater();
         complexityPanel = nullptr;
     }
-    messageTabs->tabBar()->setVisible(on);
-    ui->compilerOut->setVisible(!on);
+    updateMessageTabs();
     if (complexityPanel != nullptr)
         complexityPanel->applySettings();
+}
+
+void MainWindow::applyExplanationMode()
+{
+    const bool on = SettingsHelper::isExplanationEnable();
+    if (on && explanationPanel == nullptr)
+    {
+        explanationPanel = new Widgets::ExplanationPanel(
+            [this] {
+                Widgets::ExplanationPanel::Context context;
+                const auto samples = sampleTests();
+                context.problemName = problemName.isEmpty() ? getTabTitle(false, false) : problemName;
+                context.statement = problemStatement;
+                context.sampleInputs = samples.first;
+                context.sampleOutputs = samples.second;
+                context.code = editor->toPlainText();
+                context.timeLimitMs = timeLimit();
+                context.memoryLimitMb = memoryLimitMb > 0 ? memoryLimitMb : SettingsHelper::getComplexityMemoryLimit();
+                for (int i = 0; i < testcases->count() && context.failingTests.size() < 8000; ++i)
+                {
+                    const auto verdict = testcases->verdict(i);
+                    if (verdict == Widgets::TestCase::AC || verdict == Widgets::TestCase::UNKNOWN)
+                        continue;
+                    static const char *const names[] = {"AC", "WA", "TLE", "RE", "?"};
+                    context.failingTests += QString("Test %1 (%2)\nInput:\n%3\nExpected:\n%4\nMy output:\n%5\n\n")
+                                                .arg(i + 1)
+                                                .arg(names[verdict])
+                                                .arg(testcases->input(i).left(1500), testcases->expected(i).left(800),
+                                                     testcases->output(i).left(800));
+                }
+                return context;
+            },
+            messageTabs);
+        messageTabs->addTab(explanationPanel, tr("Explanation"));
+    }
+    else if (!on && explanationPanel != nullptr)
+    {
+        messageTabs->setCurrentWidget(log);
+        messageTabs->removeTab(messageTabs->indexOf(explanationPanel));
+        explanationPanel->deleteLater(); // stops its question, frees its memory
+        explanationPanel = nullptr;
+    }
+    updateMessageTabs();
+}
+
+void MainWindow::updateMessageTabs()
+{
+    const bool tabs = complexityPanel != nullptr || explanationPanel != nullptr;
+    messageTabs->tabBar()->setVisible(tabs);
+    ui->compilerOut->setVisible(!tabs);
 }
 
 void MainWindow::updateCursorInfo()

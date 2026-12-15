@@ -1673,7 +1673,6 @@ MainWindow *AppWindow::currentWindow()
 void AppWindow::reAttachLanguageServer(MainWindow *window)
 {
     window->getEditor()->clearSquiggle();
-    window->scheduleLiveCheck(true); // the underlines were cleared: check this tab again
     lspTimerCpp->stop();
     lspTimerJava->stop();
     lspTimerPython->stop();

@@ -65,6 +65,8 @@ bool compileCpp(const QString &compileCommand, const QString &preferredCompiler,
 
 // Output comparison that ignores trailing spaces and blank lines at the end
 bool sameOutput(const QString &a, const QString &b);
+// The environment for the compiler: Homebrew in PATH and SDKROOT for the macOS headers
+QProcessEnvironment compilerEnvironment();
 } // namespace Util
 
 #endif // UTIL_PROGRAMRUNNER_HPP
