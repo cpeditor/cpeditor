@@ -1063,7 +1063,7 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
         }
     }
 
-    if (handleCompletionKey(e))
+    if (!vimCursor() && handleCompletionKey(e))
     {
         e->accept();
         return;
@@ -1084,7 +1084,7 @@ void CodeEditor::requestCompletionAfterKey(const QKeyEvent *e, int previousRevis
         emit completionRequested(input);
 }
 
-bool CodeEditor::handleCompletionKey(QKeyEvent *e)
+bool CodeEditor::handleCompletionKey(const QKeyEvent *e)
 {
     if (!m_completionList || !m_completionList->isVisible() || !canShowCompletions())
         return false;

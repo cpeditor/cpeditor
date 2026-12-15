@@ -71,7 +71,7 @@ class FakeVimEditorHandler final : public FakeVim::Internal::FakeVimHandler
             return FakeVimHandler::eventFilter(object, event);
 
         auto *key = static_cast<QKeyEvent *>(event);
-        if (m_editor->handleCompletionKey(key))
+        if (type == QEvent::ShortcutOverride && m_editor->handleCompletionKey(key))
         {
             event->accept();
             return true;
@@ -87,6 +87,12 @@ class FakeVimEditorHandler final : public FakeVim::Internal::FakeVimHandler
         if (handled && editor)
             editor->requestCompletionAfterKey(key, revision);
         return handled;
+    }
+
+  protected:
+    bool handleUnmappedInsertKey(const QKeyEvent &event) override
+    {
+        return m_editor->handleCompletionKey(&event);
     }
 
   private:

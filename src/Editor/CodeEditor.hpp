@@ -305,7 +305,7 @@ class CodeEditor : public QPlainTextEdit
     void cancelCompletions();
     void setVimInsertMode(bool value);
     void handleEditorKeyPress(QKeyEvent *event);
-    bool handleCompletionKey(QKeyEvent *event);
+    bool handleCompletionKey(const QKeyEvent *event);
     void requestCompletionAfterKey(const QKeyEvent *event, int previousRevision);
     bool acceptCompletion(int row, bool asCall);
 
