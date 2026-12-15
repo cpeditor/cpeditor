@@ -98,7 +98,11 @@ CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::highlightCurrentLine);
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::highlightParentheses);
     connect(this, &QPlainTextEdit::selectionChanged, this, &CodeEditor::highlightOccurrences);
-    connect(this, &QPlainTextEdit::textChanged, this, &CodeEditor::dismissCompletions);
+    // Syntax highlighting can change the document revision without changing any text.
+    connect(document(), &QTextDocument::contentsChange, this, [this](int, int removed, int added) {
+        if (removed != 0 || added != 0)
+            cancelCompletions();
+    });
     connect(this, &QPlainTextEdit::cursorPositionChanged, this, &CodeEditor::cancelCompletions);
     connect(this, &QPlainTextEdit::selectionChanged, this, &CodeEditor::cancelCompletions);
     connect(horizontalScrollBar(), &QScrollBar::valueChanged, this, &CodeEditor::dismissCompletions);

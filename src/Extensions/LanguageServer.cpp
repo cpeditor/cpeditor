@@ -333,8 +333,7 @@ void LanguageServer::queueCompletion(const QString &triggerCharacter)
     if (m_editor == nullptr || !m_editor->canShowCompletions())
         return;
 
-    completionRequest =
-        CompletionRequest{m_editor->document()->revision(), m_editor->textCursor().position(), triggerCharacter, {}};
+    completionRequest = CompletionRequest{m_editor->textCursor().position(), triggerCharacter, {}};
     const int delay = SettingsManager::get("LSP/Autocomplete Delay " + language).toInt();
     completionTimer.start(qMax(0, delay));
 }
@@ -342,7 +341,6 @@ void LanguageServer::queueCompletion(const QString &triggerCharacter)
 bool LanguageServer::completionIsCurrent() const
 {
     return completionRequest && m_editor != nullptr && m_editor->canShowCompletions() &&
-           m_editor->document()->revision() == completionRequest->revision &&
            m_editor->textCursor().position() == completionRequest->position;
 }
 

@@ -75,7 +75,6 @@ class LanguageServer : public QObject
 
     struct CompletionRequest
     {
-        int revision;
         int position;
         QString triggerCharacter;
         QString id;
