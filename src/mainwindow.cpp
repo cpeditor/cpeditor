@@ -736,7 +736,7 @@ void MainWindow::applySettings(const QString &pagePath)
             setStatusBar(nullptr);
             if (SettingsHelper::isFakeVimEnable())
             {
-                fakevimHandler = new FakeVim::Internal::FakeVimHandler(editor, nullptr);
+                fakevimHandler = Editor::FakeVimProxy::createHandler(editor);
 
                 Editor::FakeVimProxy::connectSignals(fakevimHandler, editor, this, appWindow);
                 Editor::FakeVimProxy::initHandler(fakevimHandler);

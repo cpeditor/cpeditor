@@ -303,8 +303,10 @@ class CodeEditor : public QPlainTextEdit
 
   private:
     void cancelCompletions();
+    void setVimInsertMode(bool value);
     void handleEditorKeyPress(QKeyEvent *event);
     bool handleCompletionKey(QKeyEvent *event);
+    void requestCompletionAfterKey(const QKeyEvent *event, int previousRevision);
     bool acceptCompletion(int row, bool asCall);
 
     /**
@@ -370,6 +372,7 @@ class CodeEditor : public QPlainTextEdit
     QString m_tabReplace;
 
     bool m_vimCursor = false;
+    bool m_vimInsertMode = false;
 
     int m_originalCursorFlashTime = -1;
 
@@ -397,6 +400,7 @@ class CodeEditor : public QPlainTextEdit
     QList<CompletionCandidate> m_completionCandidates;
 
     friend class CodeEditorSidebar;
+    friend class FakeVimEditorHandler;
 };
 } // namespace Editor
 

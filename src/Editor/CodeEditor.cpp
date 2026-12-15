@@ -116,7 +116,8 @@ CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
 
 bool CodeEditor::canShowCompletions() const
 {
-    return isVisible() && hasFocus() && !vimCursor() && !isReadOnly() && !textCursor().hasSelection();
+    return isVisible() && hasFocus() && (!vimCursor() || m_vimInsertMode) && !isReadOnly() &&
+           !textCursor().hasSelection();
 }
 
 void CodeEditor::showCompletions(const QList<CompletionCandidate> &candidates)
@@ -607,8 +608,10 @@ void CodeEditor::setFakeVimExtraSelections(const QList<QTextEdit::ExtraSelection
 
 void CodeEditor::setVimCursor(bool value)
 {
+    const bool wasVim = m_vimCursor;
     m_vimCursor = value;
-    if (m_vimCursor)
+    m_vimInsertMode = false;
+    if (wasVim || m_vimCursor)
         cancelCompletions();
     // Do not flash the cursor in vim mode
     if (m_originalCursorFlashTime < 0)
@@ -617,6 +620,16 @@ void CodeEditor::setVimCursor(bool value)
 
     setOverwriteMode(false);
     updateCursorWidth();
+}
+
+void CodeEditor::setVimInsertMode(bool value)
+{
+    if (m_vimInsertMode == value)
+        return;
+
+    m_vimInsertMode = value;
+    if (!value)
+        cancelCompletions();
 }
 
 void CodeEditor::updateCursorWidth()
@@ -1052,11 +1065,17 @@ void CodeEditor::keyPressEvent(QKeyEvent *e)
         return;
     }
 
-    const QString input = e->text();
     const int revision = document()->revision();
     handleEditorKeyPress(e);
+    if (!vimCursor())
+        requestCompletionAfterKey(e, revision);
+}
+
+void CodeEditor::requestCompletionAfterKey(const QKeyEvent *e, int previousRevision)
+{
+    const QString input = e->text();
     if (!input.isEmpty() && (input.front().isPrint() || input.front().isHighSurrogate()) &&
-        !(e->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) && document()->revision() != revision &&
+        !(e->modifiers() & (Qt::ControlModifier | Qt::MetaModifier)) && document()->revision() != previousRevision &&
         canShowCompletions())
         emit completionRequested(input);
 }
@@ -1066,29 +1085,32 @@ bool CodeEditor::handleCompletionKey(QKeyEvent *e)
     if (!m_completionList || !m_completionList->isVisible() || !canShowCompletions())
         return false;
 
+#ifdef Q_OS_MACOS
+    // Qt maps the physical Control key to Meta on macOS, as expected by FakeVim.
+    const auto vimControlModifier = Qt::MetaModifier;
+#else
+    const auto vimControlModifier = Qt::ControlModifier;
+#endif
     const auto modifiers = e->modifiers() & ~Qt::KeypadModifier;
-    if (modifiers == Qt::NoModifier)
+    const bool vimControl = vimCursor() && modifiers == vimControlModifier;
+    const int key = e->key();
+    const bool previous = (modifiers == Qt::NoModifier && key == Qt::Key_Up) || (vimControl && key == Qt::Key_P);
+    const bool next = (modifiers == Qt::NoModifier && key == Qt::Key_Down) || (vimControl && key == Qt::Key_N);
+    const int row = m_completionList->currentRow();
+    const bool shortcutOverride = e->type() == QEvent::ShortcutOverride;
+    if (previous || next)
     {
-        switch (e->key())
-        {
-        case Qt::Key_Up:
-        case Qt::Key_Down: {
-            const int step = e->key() == Qt::Key_Up ? -1 : 1;
-            const int row = std::clamp(m_completionList->currentRow() + step, 0, m_completionList->count() - 1);
-            m_completionList->setCurrentRow(row);
-            return true;
-        }
-        case Qt::Key_Return:
-        case Qt::Key_Enter:
-        case Qt::Key_Tab:
-            return acceptCompletion(m_completionList->currentRow(), false);
-        default:
-            break;
-        }
+        if (!shortcutOverride)
+            m_completionList->setCurrentRow(std::clamp(row + (previous ? -1 : 1), 0, m_completionList->count() - 1));
+        return true;
     }
 
-    return (modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier) && e->text() == "(" &&
-           acceptCompletion(m_completionList->currentRow(), true);
+    if (modifiers == Qt::NoModifier && (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab))
+        return shortcutOverride || acceptCompletion(row, false);
+
+    const bool asCall = (modifiers == Qt::NoModifier || modifiers == Qt::ShiftModifier) && e->text() == "(";
+    return asCall && row >= 0 && m_completionCandidates.at(row).callable &&
+           (shortcutOverride || acceptCompletion(row, true));
 }
 
 void CodeEditor::handleEditorKeyPress(QKeyEvent *e)

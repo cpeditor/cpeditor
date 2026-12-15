@@ -38,6 +38,7 @@
 #include "third_party/FakeVim/fakevim/fakevimactions.h"
 #include "third_party/FakeVim/fakevim/fakevimhandler.h"
 #include <QApplication>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QMainWindow>
 #include <QPlainTextEdit>
@@ -50,6 +51,47 @@
 
 namespace Editor
 {
+
+class FakeVimEditorHandler final : public FakeVim::Internal::FakeVimHandler
+{
+  public:
+    explicit FakeVimEditorHandler(CodeEditor *editor) : FakeVimHandler(editor), m_editor(editor)
+    {
+        commandBufferChanged.connect([editor](const QString &message, int, int, int level) {
+            // FakeVim exposes the active mode in its status messages. Command output can temporarily replace it.
+            if (level == FakeVim::Internal::MessageMode || level == FakeVim::Internal::MessageShowCmd)
+                editor->setVimInsertMode(message == "-- INSERT --" || message == "-- INSERT -- Recording");
+        });
+    }
+
+    bool eventFilter(QObject *object, QEvent *event) override
+    {
+        const auto type = event->type();
+        if (object != m_editor || (type != QEvent::ShortcutOverride && type != QEvent::KeyPress))
+            return FakeVimHandler::eventFilter(object, event);
+
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (m_editor->handleCompletionKey(key))
+        {
+            event->accept();
+            return true;
+        }
+
+        if (type == QEvent::ShortcutOverride || !m_editor->m_vimInsertMode)
+            return FakeVimHandler::eventFilter(object, event);
+
+        // FakeVim handles printable Insert keys itself. Request completion after it commits the edit and cursor.
+        const QPointer<CodeEditor> editor = m_editor;
+        const int revision = editor->document()->revision();
+        const bool handled = FakeVimHandler::eventFilter(object, event);
+        if (handled && editor)
+            editor->requestCompletionAfterKey(key, revision);
+        return handled;
+    }
+
+  private:
+    CodeEditor *m_editor;
+};
 
 FakeVimProxy::FakeVimProxy(QWidget *widget, MainWindow *mw, AppWindow *aw, QObject *parent)
     : QObject(parent), m_widget(widget), m_mainWindow(mw), m_appWindow(aw),
@@ -501,6 +543,11 @@ QTextDocument *FakeVimProxy::document() const
 QString FakeVimProxy::content() const
 {
     return document()->toPlainText();
+}
+
+FakeVim::Internal::FakeVimHandler *FakeVimProxy::createHandler(CodeEditor *editor)
+{
+    return new FakeVimEditorHandler(editor);
 }
 
 void FakeVimProxy::initHandler(FakeVim::Internal::FakeVimHandler *handler)
