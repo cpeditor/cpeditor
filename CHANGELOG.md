@@ -1,5 +1,9 @@
 ## UNRELEASED
 
+### Fixed
+
+-   Fix parsing of Codeforces URLs with lowercase problem codes. (#679)
+
 ## 7.1.2
 
 ### Fixed

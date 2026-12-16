@@ -124,23 +124,20 @@ void CFTool::updatePath(const QString &p)
 bool CFTool::parseCfUrl(const QString &url, QString &contestId, QString &problemCode)
 {
     LOG_INFO(INFO_OF(url));
-    auto match =
-        QRegularExpression(".*://codeforces.com/(?:gym|contest)/([1-9][0-9]*)/problem/(0|[A-Z][1-9]?)").match(url);
-    if (match.hasMatch())
-    {
-        contestId = match.captured(1);
-        problemCode = match.captured(2);
-        return true;
-    }
-    match = QRegularExpression(".*://codeforces.com/problemset/problem/([1-9][0-9]*)/([A-Z][1-9]?)").match(url);
-    if (match.hasMatch())
-    {
-        contestId = match.captured(1);
-        problemCode = match.captured(2);
-        return true;
-    }
+    static const QRegularExpression contestUrl(
+        R"(^(?i:https?)://codeforces\.com/(?:gym|contest)/([1-9][0-9]*)/problem/(0|[A-Za-z][1-9]?)/?(?:[?#]|\z))");
+    static const QRegularExpression problemsetUrl(
+        R"(^(?i:https?)://codeforces\.com/problemset/problem/([1-9][0-9]*)/([A-Za-z][1-9]?)/?(?:[?#]|\z))");
 
-    return false;
+    auto match = contestUrl.match(url);
+    if (!match.hasMatch())
+        match = problemsetUrl.match(url);
+    if (!match.hasMatch())
+        return false;
+
+    contestId = match.captured(1);
+    problemCode = match.captured(2).toUpper();
+    return true;
 }
 
 void CFTool::onReadReady()
