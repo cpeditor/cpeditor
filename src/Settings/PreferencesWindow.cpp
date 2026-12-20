@@ -261,7 +261,8 @@ PreferencesWindow::PreferencesWindow(QWidget *parent) : QMainWindow(parent)
                 .page(TRKEY("YAPF"), {"YAPF/Program", "YAPF/Arguments", "YAPF/Style"}, false)
             .end()
             .dir(TRKEY("Language Server"))
-                .page(TRKEY("General"), {"Highlight Error Line"})
+                .page(TRKEY("General"), {"Highlight Error Line", "LSP/Autocomplete Next Key Vim",
+                    "LSP/Autocomplete Previous Key Vim"})
                 .page("C++ Server", tr("%1 Server").arg(tr("C++")), {"LSP/Use Linting C++", "LSP/Use Autocomplete C++",
                     "LSP/Autocomplete Delay C++", "LSP/Delay C++", "LSP/Path C++", "LSP/Args C++"})
                 .page("Java Server", tr("%1 Server").arg(tr("Java")), {"LSP/Use Linting Java", "LSP/Use Autocomplete Java",

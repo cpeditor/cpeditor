@@ -51,6 +51,7 @@
 #include <KSyntaxHighlighting/Format>
 #include <QApplication>
 #include <QFontDatabase>
+#include <QKeySequence>
 #include <QListWidget>
 #include <QMimeData>
 #include <QPainter>
@@ -1089,17 +1090,32 @@ bool CodeEditor::handleCompletionKey(const QKeyEvent *e)
     if (!m_completionList || !m_completionList->isVisible() || !canShowCompletions())
         return false;
 
-#ifdef Q_OS_MACOS
-    // Qt maps the physical Control key to Meta on macOS, as expected by FakeVim.
-    const auto vimControlModifier = Qt::MetaModifier;
-#else
-    const auto vimControlModifier = Qt::ControlModifier;
-#endif
     const auto modifiers = e->modifiers() & ~Qt::KeypadModifier;
-    const bool vimControl = vimCursor() && modifiers == vimControlModifier;
     const int key = e->key();
-    const bool previous = (modifiers == Qt::NoModifier && key == Qt::Key_Up) || (vimControl && key == Qt::Key_P);
-    const bool next = (modifiers == Qt::NoModifier && key == Qt::Key_Down) || (vimControl && key == Qt::Key_N);
+
+    // Vim insert mode allows a configurable shortcut (Ctrl+N/Ctrl+P by default) to match FakeVim navigation.
+    const auto matchesVimKey = [&](const QString &configKey) {
+        if (!vimCursor())
+            return false;
+        const auto sequence = QKeySequence::fromString(configKey, QKeySequence::PortableText);
+        if (sequence.count() != 1)
+            return false;
+        const QKeyCombination combination = sequence[0];
+        auto wantedModifiers = combination.keyboardModifiers();
+#ifdef Q_OS_MACOS
+        // FakeVim uses the physical Control key, which Qt reports as Meta on macOS.
+        const bool hasControl = wantedModifiers.testFlag(Qt::ControlModifier);
+        const bool hasMeta = wantedModifiers.testFlag(Qt::MetaModifier);
+        wantedModifiers.setFlag(Qt::MetaModifier, hasControl);
+        wantedModifiers.setFlag(Qt::ControlModifier, hasMeta);
+#endif
+        return key == combination.key() && modifiers == wantedModifiers;
+    };
+
+    const bool previous = (modifiers == Qt::NoModifier && key == Qt::Key_Up) ||
+                          matchesVimKey(SettingsHelper::getLSPAutocompletePreviousKeyVim());
+    const bool next = (modifiers == Qt::NoModifier && key == Qt::Key_Down) ||
+                      matchesVimKey(SettingsHelper::getLSPAutocompleteNextKeyVim());
     const int row = m_completionList->currentRow();
     const bool shortcutOverride = e->type() == QEvent::ShortcutOverride;
     if (previous || next)

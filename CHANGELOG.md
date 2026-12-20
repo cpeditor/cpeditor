@@ -3,6 +3,7 @@
 ### Added
 
 -   Add LSP autocomplete for C++, Python, and Java. (#156)
+-   Make the autocomplete navigation keys in Vim insert mode configurable (defaults to Ctrl+N and Ctrl+P). (#156)
 
 ### Fixed
 

@@ -2112,6 +2112,24 @@ O arquivo fonte não será aberto se for muito extenso.</translation>
         <translation>Argumentos a serem passados ao executável do servidor de linguagem</translation>
     </message>
     <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Testcases Matching Rules</source>
         <translation>Regras para verificar os casos de testes</translation>
     </message>

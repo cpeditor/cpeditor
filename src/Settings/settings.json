@@ -988,6 +988,24 @@
     "tip": "Arguments to pass to Language server executable"
   },
   {
+    "name": "LSP/Autocomplete Next Key Vim",
+    "desc": "Select next completion (Vim insert mode)",
+    "type": "QString",
+    "default": "Ctrl+N",
+    "ui": "ShortcutItem",
+    "noDoc": true,
+    "tip": "The key to select the next completion while the popup is open in Vim insert mode.\nUp always works too."
+  },
+  {
+    "name": "LSP/Autocomplete Previous Key Vim",
+    "desc": "Select previous completion (Vim insert mode)",
+    "type": "QString",
+    "default": "Ctrl+P",
+    "ui": "ShortcutItem",
+    "noDoc": true,
+    "tip": "The key to select the previous completion while the popup is open in Vim insert mode.\nDown always works too."
+  },
+  {
     "name": "Testcases Matching Rules",
     "type": "QVariantList",
     "default": "QVariantList { QStringList {\"(.*)\\\\.in\", \"\\\\1.ans\"}, QStringList {\"(.*)\\\\.in\", \"\\\\1.out\"}}",

@@ -2361,6 +2361,26 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>傳遞給 Language Server 程式的引數</translation>
     </message>
     <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation>選擇下一個補全項（Vim 插入模式）</translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation>在 Vim 插入模式下補全彈窗開啟時，用於選擇下一個補全項的按鍵。
+向上鍵始終可用。</translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation>選擇上一個補全項（Vim 插入模式）</translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation>在 Vim 插入模式下補全彈窗開啟時，用於選擇上一個補全項的按鍵。
+向下鍵始終可用。</translation>
+    </message>
+    <message>
         <source>Testcases Matching Rules</source>
         <translation>測資比對規則</translation>
     </message>

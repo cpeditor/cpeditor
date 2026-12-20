@@ -2347,6 +2347,24 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>लैंग्वेज सर्वर एक्ज़ीक्यूटेबल को पास करने के लिए आर्गुमेंट्स</translation>
     </message>
     <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Testcases Matching Rules</source>
         <translation>टेस्टकेस मैचिंग रूल्स</translation>
     </message>
