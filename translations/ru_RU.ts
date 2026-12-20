@@ -2089,6 +2089,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>Используйте результаты автозаполнения с языкового сервера</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation>Задержка автозавершения (мс)</translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation>Время ожидания после ввода до отправки запроса на автозавершение</translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Задержка операции Linting в мс</translation>
     </message>
@@ -2103,6 +2111,26 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
     <message>
         <source>Arguments to pass to Language server executable</source>
         <translation>Аргументы для доступа к Language Server</translation>
+    </message>
+    <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation>Выбрать следующий вариант автозавершения (режим вставки Vim)</translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation>Клавиша для выбора следующего варианта автозавершения, когда открыт список в режиме вставки Vim.
+Клавиша «Вверх» также работает всегда.</translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation>Выбрать предыдущий вариант автозавершения (режим вставки Vim)</translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation>Клавиша для выбора предыдущего варианта автозавершения, когда открыт список в режиме вставки Vim.
+Клавиша «Вниз» также работает всегда.</translation>
     </message>
     <message>
         <source>Testcases Matching Rules</source>

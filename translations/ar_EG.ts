@@ -2324,6 +2324,14 @@ A test case will be elided and read-only if it&apos;s too long.</source>
         <translation>استخدم نتائج الإكمال التلقائي من خادم اللغة</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>التأخير في الفحص (ملي ثانية)</translation>
     </message>
@@ -2338,6 +2346,24 @@ A test case will be elided and read-only if it&apos;s too long.</source>
     <message>
         <source>Arguments to pass to Language server executable</source>
         <translation>الحجج لتمريرها إلى خادم اللغة القابل للتنفيذ</translation>
+    </message>
+    <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Testcases Matching Rules</source>

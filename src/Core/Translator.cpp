@@ -33,7 +33,7 @@ const static QMap<QString, QString> suffixes = {{"ar_EG", ""},       {"el_GR", "
                                                 {"zh_TW", "_zh-TW"}, {"hi_IN", ""}};
 
 const static QMap<QString, QString> code = {{"ar_EG", ""},   {"el_GR", ""},   {"es_MX", ""},      {"pt_BR", ""},
-                                            {"ru_RU", "ru"}, {"zh_CN", "zh"}, {"zh_TW", "zh_TW"}, {"hi_IN", "hi"}};
+                                            {"ru_RU", "ru"}, {"zh_CN", "zh"}, {"zh_TW", "zh_tw"}, {"hi_IN", "hi"}};
 
 QTranslator *Translator::translator = nullptr;
 

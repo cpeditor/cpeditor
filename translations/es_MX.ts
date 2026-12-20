@@ -2315,6 +2315,14 @@ Un caso de prueba se cortará y sólo lectura si es demasiado largo.</translatio
         <translation>Usar resultados de autocompletar del servidor de lenguaje</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Retraso en verificación de linting (ms)</translation>
     </message>
@@ -2329,6 +2337,24 @@ Un caso de prueba se cortará y sólo lectura si es demasiado largo.</translatio
     <message>
         <source>Arguments to pass to Language server executable</source>
         <translation>Argumentos para pasar al ejecutable del servidor de lenguaje</translation>
+    </message>
+    <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Testcases Matching Rules</source>

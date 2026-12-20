@@ -2086,6 +2086,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>Χρησιμοποίησε τις απαντήσεις αυτόματης ολοκλήρωσης του Language Server</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>Καθυστέρηση Linting σε ms</translation>
     </message>
@@ -2100,6 +2108,24 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
     <message>
         <source>Arguments to pass to Language server executable</source>
         <translation>Παράμετροι που θα περάσουν στον Language Server</translation>
+    </message>
+    <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Testcases Matching Rules</source>

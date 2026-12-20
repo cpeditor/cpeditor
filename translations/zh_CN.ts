@@ -2085,6 +2085,14 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
         <translation>使用由 Language Server 提供的自动补全</translation>
     </message>
     <message>
+        <source>Delay in Autocomplete (ms)</source>
+        <translation>自动补全延迟（毫秒）</translation>
+    </message>
+    <message>
+        <source>Time to wait after typing before requesting autocomplete</source>
+        <translation>输入后等待多久再请求自动补全</translation>
+    </message>
+    <message>
         <source>Delay in Linting (ms)</source>
         <translation>提示延迟（毫秒）</translation>
     </message>
@@ -2099,6 +2107,26 @@ A source file won&apos;t be opened if it&apos;s too long.</source>
     <message>
         <source>Arguments to pass to Language server executable</source>
         <translation>传给 Language Server 程序的参数</translation>
+    </message>
+    <message>
+        <source>Select next completion (Vim insert mode)</source>
+        <translation>选择下一个补全项（Vim 插入模式）</translation>
+    </message>
+    <message>
+        <source>The key to select the next completion while the popup is open in Vim insert mode.
+Up always works too.</source>
+        <translation>在 Vim 插入模式下补全弹窗打开时，用于选择下一个补全项的按键。
+向上键始终可用。</translation>
+    </message>
+    <message>
+        <source>Select previous completion (Vim insert mode)</source>
+        <translation>选择上一个补全项（Vim 插入模式）</translation>
+    </message>
+    <message>
+        <source>The key to select the previous completion while the popup is open in Vim insert mode.
+Down always works too.</source>
+        <translation>在 Vim 插入模式下补全弹窗打开时，用于选择上一个补全项的按键。
+向下键始终可用。</translation>
     </message>
     <message>
         <source>Testcases Matching Rules</source>
