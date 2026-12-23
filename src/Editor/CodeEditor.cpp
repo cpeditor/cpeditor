@@ -86,6 +86,24 @@ QList<CompletionEdit> sortedCompletionEdits(const CompletionCandidate &candidate
     }
     return edits;
 }
+
+bool startsPythonBlock(const QTextCursor &cursor)
+{
+    if (cursor.hasSelection() || !cursor.atBlockEnd())
+        return false;
+
+    // Python suspends indentation-based folding inside multiline strings and open brackets.
+    const auto *data = dynamic_cast<const TextBlockUserData *>(cursor.block().userData());
+    if (data && !data->state.indentationBasedFoldingEnabled())
+        return false;
+
+    // Match and case need an argument. Ignore quoted '#' characters before a trailing comment.
+    static const QRegularExpression header(R"(^\s*(?:if|elif|else|while|try|except|finally|class|)"
+                                           R"((?:async\s+)?(?:def|for|with)|(?:match|case)(?!\s*:))\b)"
+                                           R"((?:[^#'"]|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")*:\s*(?:#.*)?$)",
+                                           QRegularExpression::UseUnicodePropertiesOption);
+    return header.match(cursor.block().text()).hasMatch();
+}
 } // namespace
 
 CodeEditor::CodeEditor(QWidget *widget) : QPlainTextEdit(widget)
@@ -1225,9 +1243,10 @@ void CodeEditor::handleEditorKeyPress(QKeyEvent *e)
         return;
     }
 
-    // Auto-indent for single "{" without "}"
+    // Auto-indent after an opening brace or a Python block header.
     if (SettingsHelper::isAutoIndent() && (e->key() == Qt::Key_Return || e->key() == Qt::Key_Enter) &&
-        e->modifiers() == Qt::NoModifier && charUnderCursor(-1) == '{')
+        e->modifiers() == Qt::NoModifier &&
+        (charUnderCursor(-1) == '{' || (language == "Python" && startsPythonBlock(textCursor()))))
     {
         insertPlainText("\n" + indentationSpaces + (SettingsHelper::isReplaceTabs() ? m_tabReplace : "\t"));
         setTextCursor(textCursor()); // scroll to the cursor
