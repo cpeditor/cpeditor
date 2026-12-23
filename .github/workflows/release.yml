@@ -213,9 +213,9 @@ jobs:
           # libqxcb.so is checked explicitly because its XCB dependencies are
           # not visible in the main executable's dependency list.
           for f in cpeditor lib/libQt6Core.so.6 plugins/platforms/libqxcb.so; do
-            if LD_LIBRARY_PATH="$PWD/lib" ldd "$f" 2>/dev/null | grep -q "not found"; then
-              echo "::error::Unresolved shared library dependencies in $f"
-              LD_LIBRARY_PATH="$PWD/lib" ldd "$f" | grep "not found" || true
+            if ! deps=$(LD_LIBRARY_PATH="$PWD/lib" ldd "$f" 2>&1) || [[ "$deps" == *"not found"* ]]; then
+              echo "::error::Failed to verify shared library dependencies in $f"
+              printf '%s\n' "$deps"
               exit 1
             fi
           done
