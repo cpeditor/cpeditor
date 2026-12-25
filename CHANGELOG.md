@@ -7,6 +7,7 @@
 
 ### Fixed
 
+-   Indent the next line after a Python block header when Auto Indent is enabled. (#548)
 -   Fix numeric spinboxes on Windows rendering digits as CJK punctuation when system native digits start with `U+3007`. (#1528)
 -   Fix Ctrl+Insert and Shift+Insert toggling overwrite mode instead of copying and pasting. (#1560)
 -   Fix insufficient spacing between checkboxes and their labels in the native macOS theme. (#871 and #1552)
