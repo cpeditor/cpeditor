@@ -529,7 +529,10 @@ void TestCases::setVerdict(int index, TestCase::Verdict verdict)
 
 void TestCases::on_addButton_clicked()
 {
+    const int previousCount = count();
     addTestCase();
+    if (previousCount > 0 && count() > previousCount)
+        testcases.last()->copySplitterState(*testcases.at(previousCount - 1));
 }
 
 void TestCases::on_addCheckerButton_clicked()
