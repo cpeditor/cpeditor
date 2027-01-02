@@ -68,6 +68,7 @@ class TestCase : public QWidget
     void updateHeight();
     QList<int> splitterSizes() const;
     void restoreSplitterSizes(const QList<int> &sizes);
+    void copySplitterState(const TestCase &other);
 
   protected:
     bool eventFilter(QObject *watched, QEvent *event) override;

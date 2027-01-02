@@ -251,6 +251,12 @@ void TestCase::restoreSplitterSizes(const QList<int> &sizes)
     splitter->setSizes(sizes);
 }
 
+void TestCase::copySplitterState(const TestCase &other)
+{
+    // Keep the original proportions even when the current widths are rounded or constrained.
+    splitter->restoreState(other.splitter->saveState());
+}
+
 void TestCase::onCheckBoxToggled(bool checked)
 {
     if (checked)
