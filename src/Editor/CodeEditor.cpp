@@ -875,7 +875,7 @@ void CodeEditor::toggleComment()
 
     if (!removeInEachLineOfSelection(QRegularExpression("^\\s*(" + comment + " ?)"), false))
     {
-        addInEachLineOfSelection(QRegularExpression("\\S|^\\s*$"), comment + " ");
+        addInEachLineOfSelection(QRegularExpression("\\S"), comment + " ");
     }
 }
 
@@ -1663,12 +1663,34 @@ void CodeEditor::addInEachLineOfSelection(const QRegularExpression &regex, const
     int lineStart = cursor.blockNumber();
     cursor.setPosition(selectionEnd);
     int lineEnd = cursor.blockNumber();
+
+    // Align the insertions at the shared prefix, keeping tabs and spaces intact.
+    QStringView prefix;
+    for (int i = lineStart; i <= lineEnd; ++i)
+    {
+        const auto &line = lines.at(i);
+        const auto pos = line.indexOf(regex);
+        if (pos < 0) // Blank lines do not determine the indentation.
+            continue;
+        const auto current = QStringView(line).left(pos);
+        if (prefix.isNull())
+            prefix = current;
+        else
+        {
+            const auto mismatch = std::mismatch(prefix.begin(), prefix.end(), current.begin(), current.end());
+            prefix = prefix.left(mismatch.first - prefix.begin());
+        }
+        if (prefix.isEmpty())
+            break;
+    }
+
     QString newText;
     QTextStream stream(&newText);
     for (int i = lineStart; i <= lineEnd; ++i)
     {
-        auto line = lines[i];
-        stream << line.insert(line.indexOf(regex), str);
+        auto line = lines.at(i);
+        const auto column = !prefix.isEmpty() && line.contains(regex) ? prefix.size() : 0;
+        stream << line.insert(column, str);
         if (i != lineEnd)
             stream << Qt::endl;
     }

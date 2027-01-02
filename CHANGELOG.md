@@ -2,6 +2,7 @@
 
 ### Added
 
+-   Align line comments at the shared indentation of the selected code. (#1033)
 -   Add LSP autocomplete for C++, Python, and Java. (#156)
 -   Make the autocomplete navigation keys in Vim insert mode configurable (defaults to Ctrl+N and Ctrl+P). (#156)
 

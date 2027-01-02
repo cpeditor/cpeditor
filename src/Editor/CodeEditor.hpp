@@ -330,10 +330,8 @@ class CodeEditor : public QPlainTextEdit
     bool removeInEachLineOfSelection(const QRegularExpression &regex, bool force);
 
     /**
-     * @brief Method for add the str at the begin of regex
-     * in each line of the selection.
-     * @param regex add at the begin of its match
-     * @param str string to add
+     * @brief Insert str after the common prefix preceding the first regex match in each selected line.
+     * Lines without a match get str at the start and do not affect the common prefix.
      */
     void addInEachLineOfSelection(const QRegularExpression &regex, const QString &str);
 
